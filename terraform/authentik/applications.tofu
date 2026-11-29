@@ -7,7 +7,6 @@ locals {
     "Grafana",
     "Headlamp",
     "Hermes",
-    "Kyoo",
     "LiteLLM",
     "Matrix",
     "Miso-Chat",
@@ -113,15 +112,6 @@ locals {
       redirect_uri      = "https://matrix.${var.CLUSTER_DOMAIN}/_synapse/client/oidc/callback"
       launch_url        = "https://matrix.${var.CLUSTER_DOMAIN}"
       grant_types       = ["authorization_code"]
-      property_mappings = local.default_property_mappings
-    },
-    Kyoo = {
-      client_id         = module.onepassword_application["Kyoo"].fields["KYOO_CLIENT_ID"]
-      client_secret     = module.onepassword_application["Kyoo"].fields["KYOO_CLIENT_SECRET"]
-      group             = "media"
-      icon_url          = "https://raw.githubusercontent.com/zoriya/Kyoo/master/icons/icon-256x256.png"
-      redirect_uri      = "https://kyoo.${var.CLUSTER_DOMAIN}/auth/oidc/logged/authentik"
-      launch_url        = "https://kyoo.${var.CLUSTER_DOMAIN}"
       property_mappings = local.default_property_mappings
     },
     LiteLLM = {

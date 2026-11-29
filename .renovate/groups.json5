@@ -121,15 +121,6 @@
       },
     },
     {
-      description: "Kyoo Group",
-      groupName: "Kyoo",
-      matchDatasources: ["docker"],
-      matchPackageNames: ["/kyoo/"],
-      group: {
-        commitMessageTopic: "{{{groupName}}} group",
-      },
-    },
-    {
       description: "Renovate",
       groupName: 'renovate',
       matchUpdateTypes: ['patch', 'minor'],
