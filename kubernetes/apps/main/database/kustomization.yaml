@@ -11,3 +11,4 @@ resources:
   - ./cloudnative-pg.yaml
   - ./dragonfly.yaml
   - ./influxdb3.yaml
+  - ./pgadmin.yaml
