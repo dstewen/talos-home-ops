@@ -14,6 +14,7 @@ resources:
   - ./bentopdf.yaml
   - ./forgejo.yaml
   - ./lubelogger.yaml
+  - ./n8n.yaml
   - ./paperless.yaml
   - ./picoshare.yaml
   - ./spoolman.yaml
