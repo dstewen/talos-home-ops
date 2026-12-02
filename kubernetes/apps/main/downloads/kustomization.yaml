@@ -14,6 +14,7 @@ resources:
   - ./cleanrr.yaml
   - ./decluttarr.yaml
   - ./kapowarr.yaml
+  - ./lidarr.yaml
   - ./metube.yaml
   - ./mylar.yaml
   - ./pinchflat.yaml
