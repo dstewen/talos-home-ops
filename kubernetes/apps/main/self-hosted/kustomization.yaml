@@ -20,3 +20,4 @@ resources:
   - ./spoolman.yaml
   - ./waypoint.yaml
   - ./webhook.yaml
+  - ./wallos.yaml
