@@ -17,4 +17,3 @@ resources:
   - ./stash.yaml
   - ./tautulli.yaml
   - ./wizarr.yaml
-  - ./your-spotify.yaml
