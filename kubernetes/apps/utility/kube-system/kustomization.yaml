@@ -12,3 +12,4 @@ resources:
   - ./coredns.yaml
   - ./k8s-gpu-dra-driver.yaml
   - ./metrics-server.yaml
+  - ./node-feature-discovery.yaml
