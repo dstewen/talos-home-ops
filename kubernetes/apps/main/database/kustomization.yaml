@@ -10,3 +10,4 @@ replacements:
 resources:
   - ./cloudnative-pg.yaml
   - ./dragonfly.yaml
+  - ./influxdb3.yaml
