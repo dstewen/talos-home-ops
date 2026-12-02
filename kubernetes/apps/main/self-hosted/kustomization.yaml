@@ -21,3 +21,4 @@ resources:
   - ./waypoint.yaml
   - ./webhook.yaml
   - ./wallos.yaml
+  - ./wiki.yaml
