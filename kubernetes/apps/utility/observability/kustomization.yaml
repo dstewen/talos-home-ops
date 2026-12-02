@@ -11,6 +11,7 @@ resources:
   # - ./alert-triage.yaml
   - ./alloy.yaml
   - ./gatus.yaml
+  - ./k8s-ephemeral-storage-metrics.yaml
   - ./kube-prometheus-stack.yaml
   - ./loki.yaml
   - ./prometheus-adapter.yaml

@@ -12,6 +12,7 @@ resources:
   - ./alloy.yaml
   - ./gatus.yaml
   - ./grafana.yaml
+  - ./k8s-ephemeral-storage-metrics.yaml
   - ./karma.yaml
   - ./kromgo.yaml
   - ./kube-prometheus-stack.yaml
