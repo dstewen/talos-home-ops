@@ -8,6 +8,7 @@ components:
 replacements:
   - path: ../../../components/replacements/ks.yaml
 resources:
+  - ./garage.yaml
   - ./kopia.yaml
   - ./kopiur.yaml
   - ./openebs.yaml

@@ -24,7 +24,7 @@ spec:
   #    provider: sops
   #    secretRef:
   #      name: sops-age
-  path: ./kubernetes/apps/security/lldap/app
+  path: ./kubernetes/apps/base/security/lldap
   postBuild:
     substituteFrom:
       - name: cluster-secrets
