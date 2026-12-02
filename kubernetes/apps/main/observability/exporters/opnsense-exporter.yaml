@@ -10,7 +10,7 @@ spec:
   dependsOn:
     - name: external-secrets-stores
       namespace: external-secrets
-  path: ./kubernetes/apps/base/observability/opnsense-exporter
+  path: ./kubernetes/apps/base/observability/exporters/opnsense-exporter
   prune: true
   sourceRef:
     kind: GitRepository
