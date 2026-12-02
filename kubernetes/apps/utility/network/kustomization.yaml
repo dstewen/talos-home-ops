@@ -13,6 +13,5 @@ resources:
   - ./echo.yaml
   - ./envoy-gateway.yaml
   - ./multus.yaml
-  - ./netboot.yaml
   - ./pihole-nebula-sync.yaml
   - ./pihole.yaml
