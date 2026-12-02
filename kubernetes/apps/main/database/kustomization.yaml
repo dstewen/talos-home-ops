@@ -12,3 +12,4 @@ resources:
   - ./dragonfly.yaml
   - ./influxdb3.yaml
   - ./pgadmin.yaml
+  - ./valkey.yaml
