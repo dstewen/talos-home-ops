@@ -13,6 +13,7 @@ resources:
   - ./atuin.yaml
   - ./bentopdf.yaml
   - ./forgejo.yaml
+  - ./lubelogger.yaml
   - ./paperless.yaml
   - ./picoshare.yaml
   - ./spoolman.yaml
