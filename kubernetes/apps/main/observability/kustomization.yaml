@@ -17,6 +17,8 @@ resources:
   - ./kromgo.yaml
   - ./kube-prometheus-stack.yaml
   - ./loki.yaml
+  - ./otel-collector.yaml
+  - ./patchmon.yaml
   - ./prometheus-adapter.yaml
   - ./promxy.yaml
   - ./silence-operator.yaml
