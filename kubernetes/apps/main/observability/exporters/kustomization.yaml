@@ -8,6 +8,7 @@ resources:
   - ./drm-exporter.yaml
   - ./drm-exporter-amd.yaml
   - ./blackbox-exporter-probes.yaml
+  - ./frigate-exporter.yaml
   - ./hoymiles-exporter.yaml
   - ./nut-exporter.yaml
   - ./amdgpu-exporter.yaml

@@ -1,0 +1,23 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app frigate-exporter
+  namespace: &namespace monitoring
+spec:
+  targetNamespace: *namespace
+  dependsOn:
+    - name: external-secrets-stores
+      namespace: external-secrets
+    - name: frigate
+      namespace: home-automation
+  path: ./kubernetes/apps/base/observability/exporters/frigate-exporter
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  wait: false
+  interval: 30m
+  timeout: 5m
