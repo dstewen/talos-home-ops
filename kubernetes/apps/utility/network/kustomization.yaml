@@ -15,3 +15,4 @@ resources:
   - ./multus.yaml
   - ./pihole-nebula-sync.yaml
   - ./pihole.yaml
+  - ./unifi.yaml
