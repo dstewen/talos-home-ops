@@ -9,3 +9,4 @@ replacements:
   - path: ../../../components/replacements/ks.yaml
 resources:
   - ./esphome.yaml # Stays on main cluster due to resources when building firmware
+  - ./frigate.yaml
