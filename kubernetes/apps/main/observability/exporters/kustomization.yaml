@@ -11,7 +11,8 @@ resources:
   - ./frigate-exporter.yaml
   - ./hoymiles-exporter.yaml
   - ./nut-exporter.yaml
-  - ./amdgpu-exporter.yaml
+  - ./opnsense-exporter.yaml
+  - ./pihole-exporter.yaml
   - ./smartctl-exporter.yaml
   - ./speedtest-exporter.yaml
   - ./unpoller.yaml
