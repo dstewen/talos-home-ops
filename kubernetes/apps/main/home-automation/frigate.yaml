@@ -7,9 +7,6 @@ metadata:
   namespace: &namespace home-automation
 spec:
   targetNamespace: *namespace
-  commonMetadata:
-    labels:
-      app.kubernetes.io/name: *app
   components:
     - ../../../../components/gpu
     - ../../../../components/igpu-spread
@@ -30,7 +27,7 @@ spec:
       kind: HelmRelease
       name: *app
       namespace: *namespace
-  path: ./kubernetes/apps/base/home-automation/frigate/app
+  path: ./kubernetes/apps/base/home-automation/frigate
   postBuild:
     substitute:
       APP: *app
