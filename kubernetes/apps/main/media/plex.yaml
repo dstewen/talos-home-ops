@@ -31,7 +31,7 @@ spec:
     - ../../../../../components/kopiur/backup
     - ../../../../../components/zeroscaler
   interval: 1h
-  path: ./kubernetes/apps/base/media/plex/app
+  path: ./kubernetes/apps/base/media/plex
   postBuild:
     substitute:
       APP: *app
