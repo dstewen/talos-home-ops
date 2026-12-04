@@ -5,7 +5,7 @@ metadata:
   name: envoy-gateway
 spec:
   interval: 1h
-  path: ./kubernetes/apps/base/network/envoy-gateway/app
+  path: ./kubernetes/apps/base/network/envoy-gateway
   targetNamespace: network
   wait: false
   prune: true
