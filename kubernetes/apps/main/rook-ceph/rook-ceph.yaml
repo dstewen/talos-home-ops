@@ -6,7 +6,7 @@ metadata:
   name: rook-ceph
 spec:
   interval: 1h
-  path: ./kubernetes/apps/base/rook-ceph/rook-ceph/app
+  path: ./kubernetes/apps/base/rook-ceph/rook-ceph
   wait: true
   prune: true
   sourceRef:
