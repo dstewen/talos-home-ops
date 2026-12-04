@@ -9,7 +9,6 @@ resources:
   - ./drm-exporter-amd.yaml
   - ./blackbox-exporter-probes.yaml
   - ./frigate-exporter.yaml
-  - ./hoymiles-exporter.yaml
   - ./nut-exporter.yaml
   - ./opnsense-exporter.yaml
   - ./pihole-exporter.yaml
