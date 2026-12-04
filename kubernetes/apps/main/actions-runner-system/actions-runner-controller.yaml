@@ -5,7 +5,7 @@ metadata:
   name: actions-runner-controller
 spec:
   interval: 1h
-  path: ./kubernetes/apps/base/actions-runner-system/actions-runner-controller/app
+  path: ./kubernetes/apps/base/actions-runner-system/actions-runner-controller
   wait: true
   prune: true
   sourceRef:
