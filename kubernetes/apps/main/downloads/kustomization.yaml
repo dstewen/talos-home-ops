@@ -16,7 +16,6 @@ resources:
   - ./kapowarr.yaml
   - ./lidarr.yaml
   - ./metube.yaml
-  - ./mylar.yaml
   - ./pinchflat.yaml
   - ./prowlarr.yaml
   - ./qbittorrent.yaml
