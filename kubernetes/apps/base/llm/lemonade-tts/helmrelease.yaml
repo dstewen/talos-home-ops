@@ -23,7 +23,7 @@ spec:
           config:
             image:
               repository: ghcr.io/lemonade-sdk/lemonade-server
-              tag: latest@sha256:bdcccaad6c6bcc76c9679f2c9734ae8d258ec50b82cdae53b1ae44649ada1f76
+              tag: latest@sha256:2ef6c66b5bb3f839532d305f4180acef0932407c689ee9cd56f514f4b83668f7
             command:
               - sh
               - -c
@@ -42,7 +42,7 @@ spec:
           app:
             image:
               repository: ghcr.io/lemonade-sdk/lemonade-server
-              tag: latest@sha256:bdcccaad6c6bcc76c9679f2c9734ae8d258ec50b82cdae53b1ae44649ada1f76
+              tag: latest@sha256:2ef6c66b5bb3f839532d305f4180acef0932407c689ee9cd56f514f4b83668f7
             # Vulkan on the Strix Halo iGPU needs /dev/kfd and /dev/dri; this is
             # the same access pattern the whisper deployment on this node uses.
             securityContext:
