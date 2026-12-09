@@ -1,0 +1,32 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: tls-cert-sync
+spec:
+  refreshPolicy: OnUpdate
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: test-tls
+    template:
+      type: kubernetes.io/tls
+      metadata:
+        annotations:
+          cert-manager.io/alt-names: '*.davidstewen.com,davidstewen.com'
+          cert-manager.io/certificate-name: davidstewen-com
+          cert-manager.io/common-name: davidstewen.com
+      data:
+        tls.crt: '{{ index . "tls.crt" }}'
+        tls.key: '{{ index . "tls.key" }}'
+  data:
+    - secretKey: tls.crt
+      remoteRef:
+        key: davidstewen-com-tls
+        property: tls.crt
+    - secretKey: tls.key
+      remoteRef:
+        key: davidstewen-com-tls
+        property: tls.key
