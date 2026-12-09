@@ -2,7 +2,7 @@
 ## talos-mixed → talos-home-ops
 
 > **Date:** 2026-11-09
-> **Last updated:** 2026-11-15 — DGX Spark MAC addresses confirmed, node inventory updated with spark1/spark2 workers, wipe/bootstrap steps include DGX nodes
+> **Last updated:** 2026-11-15 — spark1 MAC confirmed, spark2 pending
 > **Branch:** `main` (all config changes merged)
 > **Strategy:** Full wipe-and-rebootstrap of all nodes to validate the new process
 >
@@ -12,15 +12,16 @@
 > - All Talos secrets are now in 1Password (no SOPS files in git)
 > - Secret provider script at `.justfiles/talos/secrets-provider` is wired into all cluster topf.yaml files
 > - 3 clusters: **utility**, **main**, **test** (no `infra` cluster — it was consolidated into `utility`)
-> - **DGX Spark MAC addresses confirmed** in `talos/topf/main/topf.yaml` — no longer placeholders
-> - **DGX Spark /home/dstewen backup** in progress (rsync to NFS) to avoid re-downloading ~900GB model files
+> - **spark1 MAC confirmed** in `talos/topf/main/topf.yaml`
+> - **spark2 pending** — not in target topf.yaml configuration
 
 ---
 
 ## Pre-Migration Checklist
 
 - [ ] Confirm volsync replication sources are healthy (check `ReplicationSource` resources in apps that use persistent volumes)
-- [x] **Verify DGX Spark MAC addresses** in `talos/topf/main/topf.yaml` ✅ Confirmed correct
+- [ ] **Verify spark1 MAC address** in `talos/topf/main/topf.yaml`
+- [ ] **spark2** — not in target topf.yaml configuration, pending
 - [ ] **Confirm all 1Password Talos items exist** — run `just talos-secrets verify CLUSTER=<cluster>` for each cluster to validate fields
 - [ ] **Confirm all 1Password app items exist** — `1password-{utility,main,test}` items with `OP_SESSION_JSON` and `OP_CONNECT_TOKEN` fields
 - [ ] Confirm CNPG barman backups are current (check `kubectl --context main get backups.postgresql.cnpg.io -n database -o wide` — should show daily completed backups)
@@ -54,7 +55,7 @@ Cluster endpoint: `https://10.200.15.251:6443`
 
 Cluster endpoint: `https://10.200.15.252:6443`
 
-### Main Cluster (ms1-3, blade5-8, nuc1-2, spark1-2)
+### Main Cluster (ms1-3, blade5-8, nuc1-2, spark1)
 | Host | IP | Role | MAC Address | Disk Serial |
 |---|---|---|---|---|
 | ms1 | 10.200.15.51 | control-plane | 58:47:ca:77:cf:36 | 1925E20E2038 |
@@ -66,14 +67,15 @@ Cluster endpoint: `https://10.200.15.252:6443`
 | blade8 | 10.200.15.38 | worker | e4:5f:01:ec:16:5a | 220628800737 |
 | nuc1 | 10.200.15.61 | worker | d4:5d:df:1a:27:fe | BTHH811211KF512D |
 | nuc2 | 10.200.15.62 | worker | d4:5d:df:1a:28:c4 | BTHH81000E09512D |
-| spark1 | 10.200.15.71 | worker | (DGX mgmt link) | — |
-| spark2 | 10.200.15.72 | worker | (DGX mgmt link) | — |
+| spark1 | 10.200.15.71 | worker | 4c:bb:47:ec:9d:9e | — |
 
 Cluster endpoint: `https://10.200.15.253:6443`
 
 ---
 
 ## Step 1 — Wipe Utility Nodes (blade1-3)
+
+> **Note:** These `just talos reset-node CLUSTER=main` commands target the **old** talos-mixed main cluster, not the new utility cluster.
 
 These nodes are control-planes in `talos-mixed`'s main cluster. Wipe them and they'll be removed from that cluster.
 
@@ -153,6 +155,8 @@ helmfile --kube-context utility --file bootstrap/helmfile/apps.yaml diff
 
 ## Step 3 — Wipe Test Node (blade4)
 
+> **Note:** This `just talos reset-node CLUSTER=main` command targets the **old** talos-mixed main cluster, not the new test cluster.
+
 ```bash
 just talos reset-node CLUSTER=main NODE=blade4
 ```
@@ -184,36 +188,36 @@ kubectl --context test get pods -A | grep -E "cilium|coredns|flux|external-secre
 
 ## Step 4.5 — Configure DGX Spark Network (Between Steps 4 and 5)
 
-> **CRITICAL:** Before bootstrapping the main cluster, set up **Opnsense static DHCP reservations** for the DGX Spark nodes.
+> **CRITICAL:** Before bootstrapping the main cluster, set up **Opnsense static DHCP reservation** for spark1.
 
-The DGX Spark nodes (spark1, spark2) need fixed IP addresses on the LAN so:
-- They appear correctly in the main cluster inventory
-- Network management tools (Firewall, DNS, monitoring) can locate them
+spark1 needs a fixed IP address on the LAN so:
+- It appears correctly in the main cluster inventory
+- Network management tools (Firewall, DNS, monitoring) can locate it
 - Talos node discovery doesn't fail due to IP changes
 
 **Actions:**
 1. Log into Opnsense firewall (`https://<opnsense-ip>`)
 2. Navigate to **Services → DHCP Server → DHCP Static Mappings**
-3. Add static reservations:
+3. Add static reservation:
    - **spark1** — MAC: `4c:bb:47:ec:9d:9e` → IP: `10.200.15.71`
-   - **spark2** — MAC: `4c:bb:47:ec:9c:99` → IP: `10.200.15.72`
 4. Restart DHCP server if needed: `Services → DHCP Server → Restart`
-5. Verify reservations appear in **Status → DHCP Leases**
+5. Verify reservation appears in **Status → DHCP Leases**
 
 **Why before main cluster bootstrap?**
-The DGX Spark nodes are part of the main cluster. If they receive different IPs after being added to the cluster, it can cause:
+spark1 is part of the main cluster. If it receives a different IP after being added to the cluster, it can cause:
 - CNI (Cilium) pod networking failures
 - Inconsistent node addresses in `kubectl get nodes`
 - Flux reconciliation issues
+
+spark2 is not in the target topf.yaml configuration and will not be added to the main cluster.
 
 ---
 
 ## Step 5 — Rebootstrap Main Cluster
 
-Main cluster has 12 nodes (3 control-planes + 7 workers + 2 DGX Spark workers).
+Main cluster has 10 nodes (3 control-planes + 5 workers + 2 DGX Spark workers).
 
-> **Note:** DGX Spark MAC addresses confirmed in `talos/topf/main/topf.yaml` — no longer placeholders.
-> **Note:** `/home/dstewen` backup (including ~900GB HuggingFace cache) to NFS is in progress to avoid re-downloading model files after reboot.
+> **Note:** spark1 MAC confirmed in `talos/topf/main/topf.yaml`. spark2 is not in the target cluster configuration.
 
 ```bash
 # Control-planes
@@ -231,12 +235,11 @@ just talos reset-node CLUSTER=main NODE=nuc2
 
 # DGX Spark workers
 just talos reset-node CLUSTER=main NODE=spark1
-just talos reset-node CLUSTER=main NODE=spark2
 ```
 
 **Verify all nodes are in maintenance mode:**
 ```bash
-for node in ms1 ms2 ms3 blade5 blade6 blade7 blade8 nuc1 nuc2 spark1 spark2; do
+for node in ms1 ms2 ms3 blade5 blade6 blade7 blade8 nuc1 nuc2 spark1; do
   echo -n "$node: "
   talosctl --nodes $node get health 2>&1 | head -1
 done
@@ -255,7 +258,7 @@ just bootstrap apps CLUSTER=main
 ```bash
 kubectl --context main get nodes
 flux -n flux-system get ks --context main
-kubectl --context main get pods -A | grep -E "cilium|coredns|flux|external-secrets|onepassword|metallb|nginx"
+kubectl --context main get pods -A | grep -E "cilium|coredns|flux|external-secrets|onepassword"
 ```
 
 ---
@@ -292,7 +295,7 @@ done
 kubectl --context main get helmrelease -A | grep -E "cert-manager|external-secrets|cilium|cni"
 
 # Check volsync status
-kubectl --context main get replicatedset -A 2>/dev/null || kubectl --context main get replicationdestination -A
+kubectl --context main get replicationdestination -A 2>/dev/null || kubectl --context main get replicatedset -A
 
 # Check CNPG backups
 kubectl --context main get backup -A 2>/dev/null || kubectl --context main get postgresql -A
@@ -334,10 +337,12 @@ If a cluster fails to bootstrap and needs rollback:
 
 ## Notes
 
-- **Schematic IDs** are set in `talos/topf/<CLUSTER>/topf.yaml`. CM4 blades use `de1619e1...`, NUCs use `a2645a18...`, DGX Sparks use `1dd2cbb3...`
-- **DGX Spark workers** (spark1, spark2) are configured as workers in the main cluster with confirmed MAC addresses in `talos/topf/main/topf.yaml`
+- **Schematic IDs** are set in `talos/topf/<CLUSTER>/topf.yaml`:
+  - CM4 blades: `@schematics/cm4-blade.yaml`
+  - NUCs: `@schematics/nuc.yaml`
+  - DGX Sparks: `@schematics/dgx.yaml`
+- **DGX Spark worker** (spark1) is configured as a worker in the main cluster with confirmed MAC address in `talos/topf/main/topf.yaml`
 - **Talos version:** v1.14.5 / Kubernetes v1.37.2
 - **Disk encryption:** disabled (`encryptDisk: false`) for all nodes
-- **MTU:** 1500 for all nodes
+-- **MTU:** 1500 for all nodes
 - **`topf`** generates the machine config from `talos/topf/<CLUSTER>/` and applies via `talosctl`
-- The `bootstrap.nodes` target uses `--auto-bootstrap --confirm=false` which applies config and reboots nodes into the new cluster
