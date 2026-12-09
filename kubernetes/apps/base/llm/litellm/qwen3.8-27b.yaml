@@ -25,7 +25,7 @@ metadata:
 spec:
   modelRef: qwen3.8-27b
   runtime: vllm
-  image: ghcr.io/syv-ai/hyperqwen@sha256:990a632a1ce61e25df8c229b53d2ff80c03f0974b6a3d9b5a5b184ab86c44978
+  image: ghcr.io/syv-ai/hyperqwen@sha256:5e3631b684012b5249676b65e42a4d462d40dea9ef95007cba634dc5e5d05910
   command:
     - bash
     - docker/entrypoint.sh
