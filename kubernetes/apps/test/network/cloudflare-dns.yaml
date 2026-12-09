@@ -16,6 +16,9 @@ spec:
   interval: 1h
   path: ./kubernetes/apps/base/network/cloudflare-dns
   postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-info
   prune: true
   sourceRef:
     kind: GitRepository

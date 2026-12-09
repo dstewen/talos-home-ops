@@ -25,6 +25,10 @@ spec:
   path: ./kubernetes/apps/${CLUSTER}/network/multus
   wait: true
   prune: true
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-info
   sourceRef:
     kind: GitRepository
     name: flux-system

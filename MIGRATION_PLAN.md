@@ -2,10 +2,17 @@
 ## talos-mixed → talos-home-ops
 
 > **Date:** 2026-11-09
-> **Last updated:** 2026-11-15 — spark1 MAC confirmed, spark2 pending
+> **Last updated:** 2026-12-09 — Multi-cluster architecture implemented
 > **Branch:** `main` (all config changes merged)
 > **Strategy:** Full wipe-and-rebootstrap of all nodes to validate the new process
+> **Architecture:** Subdomain suffix strategy — all clusters share one domain (`davidstewen.com`) with cluster-specific subdomain suffixes
 >
+> **Cluster domain strategy:**
+> - **main:** `appname.davidstewen.com` (no suffix — production workloads)
+> - **utility:** `appname-utility.davidstewen.com` (infra, home automation, observability)
+> - **test:** `appname-test.davidstewen.com` (experiments, CI)
+> - All clusters use a single wildcard certificate `*.davidstewen.com`
+> - External-dns Cloudflare + UniFi webhooks write TXT records per cluster (`k8s.<CLUSTER>.%{record_type}-`)
 > **IMPORTANT: Prerequisites checked during this session:**
 > - `just` must be installed on the management node (run `just --list` to verify)
 > - `topf` replaces `talosctl gen` for config rendering — ensure it's installed
@@ -34,6 +41,45 @@
 - [ ] Ensure `talosctl`, `op`, `kubectl`, `helmfile`, `minijinja-cli` are available
 - [ ] Verify serial console / IPMI access to all nodes is working
 - [ ] Confirm no one is actively using apps in `talos-mixed` that haven't been backed up
+
+---
+
+## Workload Distribution Matrix
+
+All three clusters share the same domain (`davidstewen.com`) with **cluster-specific subdomain suffixes**:
+
+| App | Namespace | Main Cluster | Utility Cluster | Test Cluster |
+|---|---|---|---|---|
+| Cilium | kube-system | ✅ | ✅ | ✅ |
+| CoreDNS | kube-system | ✅ | ✅ | ✅ |
+| Cert-manager | cert-manager | ✅ | ✅ | ✅ |
+| External-secrets | external-secrets | ✅ | ✅ | ✅ |
+| Envoy Gateway | network | ✅ | ✅ | ✅ |
+| Cloudflare DNS | network | ✅ | ✅ | ✅ |
+| UniFi DNS | network | ✅ | ✅ | ✅ |
+| Rook-Ceph | rook-ceph | ✅ | | |
+| Database (CNPG) | database | ✅ | | |
+| OpenClaw | llm | ✅ | | |
+| LiteLLM | llm | ✅ | | |
+| Portainer | self-hosted | ✅ | | |
+| Gatus | observability | ✅ | ✅ | |
+| Grafana | observability | ✅ | ✅ | |
+| Prometheus | observability | ✅ | ✅ | |
+| Home Automation | home-automation | | ✅ | |
+| ESPHome | home-automation | | ✅ | |
+| RethinkDB | database | | ✅ | |
+| Forgejo | self-hosted | ✅ | | |
+| Actions-Runner | actions-runner-system | ✅ | ✅ | |
+| Storage (OPC) | storage | ✅ | ✅ | ✅ |
+| Kube-Tools | kube-tools | ✅ | ✅ | ✅ |
+
+**Suffix-based domain mapping:**
+
+| Cluster | Suffix | Example (Grafana) |
+|---|---|---|
+| main | (empty) | `grafana.davidstewen.com` |
+| utility | `-utility` | `grafana-utility.davidstewen.com` |
+| test | `-test` | `grafana-test.davidstewen.com` |
 
 ---
 
@@ -332,6 +378,102 @@ If a cluster fails to bootstrap and needs rollback:
 1. The Talos nodes can be manually provisioned using the old `talos-mixed` config files if available
 2. volsync/CNPG backups can restore app data to a fresh cluster
 3. The `just` bootstrap is idempotent — a second `just bootstrap <CLUSTER>` can be run after fixing issues
+
+---
+
+## Multi-Cluster Architecture
+
+### Subdomain Suffix Pattern
+
+All clusters share one domain (`davidstewen.com`) with cluster-specific subdomain suffixes. This avoids the need for separate domain management or cert domains per cluster.
+
+**How it works:**
+
+1. `kubernetes/apps/base/flux-system/cluster-info/configmap.yaml` defines variables:
+   - `CLUSTER_NAME` — the cluster name (`main`, `utility`, `test`)
+   - `SUBDOMAIN_SUFFIX` — the suffix appended to subdomains
+   - `CLUSTER` — used by networking configs as an alias for `CLUSTER_NAME`
+   - `DNS_ZONE` — the DNS zone for cert-manager and external-dns
+
+2. Per-cluster `flux-system/cluster-info.yaml` files set the variables:
+   - **main:** `SUBDOMAIN_SUFFIX=""`, `CLUSTER_NAME=main`
+   - **utility:** `SUBDOMAIN_SUFFIX="-utility"`, `CLUSTER_NAME=utility`
+   - **test:** `SUBDOMAIN_SUFFIX="-test"`, `CLUSTER_NAME=test`
+
+3. All cluster-level Kustomizations (network, flux-system, etc.) use `substituteFrom` to reference the cluster-info ConfigMap.
+
+4. Apps reference `${SUBDOMAIN_SUFFIX}` in their postBuild substitutions (via the network Kustomization's `substituteFrom`).
+
+**Example domains:**
+
+| App | Main | Utility | Test |
+|---|---|---|---|
+| Grafana | `grafana.davidstewen.com` | `grafana-utility.davidstewen.com` | `grafana-test.davidstewen.com` |
+| Gatus | `gatus.davidstewen.com` | `gatus-utility.davidstewen.com` | `gatus-test.davidstewen.com` |
+| OpenClaw | `openclaw.davidstewen.com` | — | — |
+| Home Assistant | — | `hass-utility.davidstewen.com` | — |
+
+### Envoy Gateway (Dual Gateway Model)
+
+Each cluster runs **two Envoy Gateway instances**:
+
+1. **`envoy-external`** — LoadBalancer with static IP, Gatus health-check endpoints, Towonel edge routing
+   - `SVC_GATEWAY_EXTERNAL` — per-cluster static LB IP (`192.168.20.32`/`.132`/`.232`)
+   - TLS certificate: `${CLUSTER_NAME}-tls` (imported from 1Password or issued by cert-manager)
+   - External-dns: `*.external.davidstewen.com`
+   - Annotations: `towelon.io/auto-routes: "true"`
+
+2. **`envoy-internal`** — ClusterIP (no external IP), guarded Gatus, no Towonel
+   - `SVC_GATEWAY_INTERNAL` — per-cluster static LB IP (`192.168.20.31`/`.131`/`.231`)
+   - TLS certificate: `${CLUSTER_NAME}-tls`
+   - External-dns: `*.internal.davidstewen.com`
+   - Annotations: `gatus.home-operations.com/endpoint: guarded: true`
+
+HTTPRoutes reference both gateways via `parentRefs` with the appropriate `sectionName`.
+
+### Certificate Pipeline
+
+**Import:** `certificates-import` Flux Kustomization imports the wildcard TLS secret from 1Password.
+
+**Issue:** `cert-manager` ClusterIssuer (Let's Encrypt + Cloudflare DNS-01) issues `davidstewen.com` wildcard certificate. Uses `${DNS_ZONE}` variable from cluster-info.
+
+**Export:** `certificates-export` pushes the TLS secret back to 1Password so other clusters can import it.
+
+**Per-cluster sync:** Each cluster has its own `certificates.yaml` referencing the base paths and using cluster-info for substitutions. This ensures each cluster manages its own certificate secret (`${CLUSTER_NAME}-tls`).
+
+### External-DNS (Dual Provider)
+
+Each cluster runs two external-dns instances:
+
+1. **Cloudflare provider** — writes TXT + A records for the envoy-external gateway
+   - Owner domain: `k8s.<CLUSTER>.<record_type>.
+   - Targets: envoy-external LoadBalancer IP
+
+2. **UniFi webhook provider** — writes TXT + A records for the envoy-internal gateway
+   - Owner domain: `k8s.<CLUSTER>.<record_type>.
+   - Targets: envoy-internal ClusterIP
+
+Both use TXT records with cluster-specific owners to avoid DNS collisions.
+
+### Component Placement
+
+Components that must run in **every** cluster:
+- cilium, coredns (kube-system)
+- cert-manager, external-secrets, flux-system
+- envoy-gateway, cloudflare-dns, unifi-dns, multus (network)
+- kube-tools
+- storage (OPC local-hostpath)
+
+Components that run only in **main**:
+- rook-ceph (distributed storage)
+- database (CNPG)
+- llm stack (openclaw, litellm, etc.)
+- forgejo, gatus, portainer, etc.
+
+Components that run only in **utility**:
+- home-automation (esphome, rethinkdb)
+- observability (prometheus, grafana)
+- actions-runner-system (runner)
 
 ---
 

@@ -8,6 +8,9 @@ spec:
   interval: 1h
   path: ./kubernetes/apps/base/network/unifi-dns
   postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-info
   wait: true
   prune: true
   sourceRef:

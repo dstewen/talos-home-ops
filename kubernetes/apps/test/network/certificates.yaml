@@ -1,3 +1,4 @@
+---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -6,6 +7,10 @@ metadata:
 spec:
   interval: 1h
   path: ./kubernetes/apps/base/network/certificates/import
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-info
   wait: true
   prune: true
   sourceRef:
@@ -21,6 +26,31 @@ metadata:
 spec:
   interval: 1h
   path: ./kubernetes/apps/base/network/certificates/certificate
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-info
+  wait: true
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: certificates-export
+spec:
+  dependsOn:
+    - name: certificate
+  interval: 1h
+  path: ./kubernetes/apps/base/network/certificates/export
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-info
   wait: true
   prune: true
   sourceRef:
