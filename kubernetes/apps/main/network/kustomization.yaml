@@ -12,7 +12,7 @@ postBuild:
     - kind: ConfigMap
       name: cluster-info
 resources:
-  - ./cert-sync.yaml
+  - ./cert-sync/main.yaml
   - ./certificates.yaml
   - ./cloudflare-dns.yaml
   - ./echo.yaml

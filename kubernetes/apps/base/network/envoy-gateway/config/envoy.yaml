@@ -103,10 +103,6 @@ metadata:
         hide-url: true
 spec:
   gatewayClassName: envoy
-  infrastructure:
-    annotations:
-      external-dns.kubernetes.io/hostname: *hostname
-      lbipam.cilium.io/ips: ${SVC_GATEWAY_INTERNAL}
   listeners:
     - name: http
       protocol: HTTP
