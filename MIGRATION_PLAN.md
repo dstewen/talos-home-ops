@@ -113,7 +113,8 @@ Cluster endpoint: `https://10.200.15.252:6443`
 | blade8 | 10.200.15.38 | worker | e4:5f:01:ec:16:5a | 220628800737 |
 | nuc1 | 10.200.15.61 | worker | d4:5d:df:1a:27:fe | BTHH811211KF512D |
 | nuc2 | 10.200.15.62 | worker | d4:5d:df:1a:28:c4 | BTHH81000E09512D |
-| spark1 | 10.200.15.71 | worker | 4c:bb:47:ec:9d:9e | — |
+| spark1 | 10.200.15.71 | worker | 4c:bb:47:ec:9d:9e | S8C2NE0L208715 |
+| spark2 | 10.200.15.72 | worker | 4c:bb:47:ec:9c:99 | S8C2NE0L208538 |
 
 Cluster endpoint: `https://10.200.15.253:6443`
 
