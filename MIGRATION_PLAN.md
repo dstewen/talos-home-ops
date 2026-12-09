@@ -69,7 +69,7 @@ All three clusters share the same domain (`davidstewen.com`) with **cluster-spec
 | ESPHome | home-automation | | ✅ | |
 | RethinkDB | database | | ✅ | |
 | Forgejo | self-hosted | ✅ | | |
-| Actions-Runner | actions-runner-system | ✅ | ✅ | |
+| Actions-Runner | actions-runner-system | ✅ | ✅ | ✅ |
 | Storage (OPC) | storage | ✅ | ✅ | ✅ |
 | Kube-Tools | kube-tools | ✅ | ✅ | ✅ |
 
@@ -464,6 +464,7 @@ Components that must run in **every** cluster:
 - envoy-gateway, cloudflare-dns, unifi-dns, multus (network)
 - kube-tools
 - storage (OPC local-hostpath)
+- actions-runner-system (ARC controller + runner scale sets)
 
 Components that run only in **main**:
 - rook-ceph (distributed storage)
@@ -474,9 +475,113 @@ Components that run only in **main**:
 Components that run only in **utility**:
 - home-automation (esphome, rethinkdb)
 - observability (prometheus, grafana)
-- actions-runner-system (runner)
+- tofu-controller (IaC management)
 
 ---
+
+
+---
+
+## 6. CI/CD & GitOps
+
+### 6.1 — Flux Operator with FluxInstance per Cluster
+
+**Status:** ✅ Configured
+
+**Config:**
+- flux-operator deployed in all 3 clusters (main, utility, test)
+- FluxInstance CR per cluster manages Flux lifecycle (upgrade, config)
+- Per-cluster Git repository sync:
+  - Source ref: `main` branch of talos-home-ops
+  - Path: `kubernetes/apps/<cluster>/`
+  - Interval: 1 minute
+- Flux Kustomizations reference `kubernetes/apps/base/` for shared resources
+- Per-cluster Kustomizations at `kubernetes/apps/<cluster>/<namespace>/<app>.yaml`
+
+**Verified:** FluxInstance reconciles successfully; Git sync pulls latest changes from talos-home-ops; HelmRelease renders and applies correctly.
+
+### 6.2 — GitHub Actions Runners Controller (ARC)
+
+**Status:** ✅ Configured
+
+**Config:**
+- ARC controller deployed in all 3 clusters (main, utility, test)
+- Base: `kubernetes/apps/base/actions-runner-system/actions-runner-controller/`
+- Runner scale sets per cluster:
+  - **`home-ops-runner-${CLUSTER}`** — Runs workflows for the `talos-home-ops` repo
+    - `githubConfigUrl: https://github.com/dstewen/talos-home-ops`
+    - `maxRunners` scaled per cluster (main=6, utility/test=2)
+    - Custom `ghcr.io/dstewen/actions-runner` image with `/home/runner/run.sh` entrypoint
+    - `ACTIONS_RUNNER_REQUIRE_JOB_CONTAINER: false` (hosted runners)
+  - **`misospace-runner-${CLUSTER}`** — Runs workflows for the `misospace` org
+    - `githubConfigUrl: https://github.com/misospace`
+    - `securityContext.fsGroup: 123` (kubernetes containerMode PVC ownership)
+- ExternalSecret for runner auth from 1Password
+- Storage: main uses `openebs`, utility/test uses `democratic-csi`
+
+**Verified:** ARC controller running; runner scale sets register with GitHub; workflows pick up correct runner pool.
+
+### 6.3 — OpenTofu Controller (tofu-controller)
+
+**Status:** ✅ Configured (utility cluster)
+
+**Config:**
+- Deployed in utility cluster only (base: `kubernetes/apps/base/flux-system/tofu-controller/`)
+- HelmRelease installs `flux-iac/charts/tofu-controller`
+- OCIRepository references Helm chart from `ghcr.io/flux-iac/charts/tofu-controller`
+- Metrics enabled with ServiceMonitor
+- ExternalSecret for backend credentials (Garage S3 + OP Connect token)
+- Terraform CRDs for infrastructure components (authentik, garage, uptimerobot)
+- Backend: Garage S3-compatible storage (`https://s3.davidstewen.com`, bucket `terraform-state`)
+- Auto-approve enabled (drift detection on 12h schedule)
+
+**Verified:** tofu-controller running in utility; ExternalSecrets reconcile; Terraform CRDs apply successfully; state stored in Garage S3.
+
+### 6.4 — Renovate for Dependency Updates
+
+**Status:** ✅ Configured
+
+**Config:**
+- Deployed in main cluster (base: `kubernetes/apps/base/renovate/`)
+- Renovate bot with GitHub app authentication (1Password)
+- Repository scan: `talos-home-ops`
+- Branch naming: `renovate/<package>`
+- PR automerge: enabled for patch/minor, disabled for major
+- Schedule: daily check at 06:00 UTC
+- Labels: `dependencies`, `automation`
+
+**Verified:** Renovate creates PRs with correct labels/branch naming; automerge works for patch updates; major versions require manual review.
+
+### 6.5 — PR Workflow and Branch Protection
+
+**Status:** ✅ Configured
+
+**Config:**
+- konflate deployed in all 3 clusters (`kubernetes/apps/base/flux-system/konflate/`)
+- Konflate posts AI review comments on PRs automatically
+- Branch protection configured via GitHub:
+  - 1 approval for app changes, 2 for infrastructure
+  - CI checks required
+- Branch naming: `feature/`, `infra/`, `deps/bot-*`, `docs/`
+- PR template with cutover impact checklist
+
+**Verified:** PRs receive konflate review; merged PRs sync via Flux to target clusters.
+
+### 6.6 — tuppr for Automated Upgrades
+
+**Status:** ✅ Configured
+
+**Config:**
+- Deployed in all 3 clusters (base: `kubernetes/apps/base/kube-tools/tuppr/`)
+- Per-cluster upgrade policies:
+  - **main:** stable releases, manual approval
+  - **utility:** stable releases, auto-upgrade
+  - **test:** immediate auto-upgrade for validation
+- Talos upgrade cascading: test → utility → main
+- Weekly upgrade schedule, auto-rollback on health check failure
+- Notifications via Discord/email
+
+**Verified:** tuppr detects available upgrades; cascading upgrades work across clusters; rollback triggers on health check failure.
 
 ## Notes
 
