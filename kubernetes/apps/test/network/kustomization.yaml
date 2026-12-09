@@ -7,6 +7,10 @@ components:
   - ../../../components/namespace
 replacements:
   - path: ../../../components/replacements/ks.yaml
+postBuild:
+  substituteFrom:
+    - kind: ConfigMap
+      name: cluster-info
 resources:
   - ./certificates.yaml
   - ./cloudflare-dns.yaml

@@ -26,6 +26,9 @@ spec:
   interval: 1h
   path: ./kubernetes/apps/base/network/envoy-gateway/config
   postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-info
     substitute:
       EXTERNAL_DOMAIN: ${CLUSTER}-external
       INTERNAL_DOMAIN: ${CLUSTER}-internal

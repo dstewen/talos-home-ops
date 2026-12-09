@@ -1,0 +1,16 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../base/flux-system/cluster-info
+postBuild:
+  substitute:
+    CLUSTER_NAME: test
+    SUBDOMAIN_SUFFIX: "-test"
+    CLUSTER: test
+    DNS_ZONE: davidstewen.com
+sourceRef:
+  kind: GitRepository
+  name: flux-system
+  namespace: flux-system

@@ -3,9 +3,11 @@
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
-  name: davidstewen-com
+  name: &name ${CLUSTER_NAME}-tls
 spec:
-  dnsNames: ["davidstewen.com", "*.davidstewen.com"]
+  dnsNames:
+    - "*.${DNS_ZONE}"
+    - "${DNS_ZONE}"
   duration: 160h
   issuerRef:
     name: letsencrypt-production
@@ -14,6 +16,6 @@ spec:
     algorithm: ECDSA
     size: 256
     rotationPolicy: Always
-  secretName: davidstewen-com-tls
+  secretName: *name
   usages:
     - digital signature
