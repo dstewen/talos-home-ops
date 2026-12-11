@@ -25,41 +25,54 @@ talos CLUSTER:
         ' "{{ justfile_dir() }}"
 
 # === Apps bootstrap (per-cluster) ===
-[doc('Bootstrap K8s apps for cluster [CLUSTER=utility]')]
+# Uses the Jory Irving pattern: minijinja + op inject for secrets,
+# helmfile for CRDs + core apps, then Flux takes over.
+# Precondition: minijinja-cli, op (1Password CLI), helmfile, kubectl must be installed.
+[doc('Bootstrap K8s apps via helmfile (Jory Irving pattern)')]
 [group('bootstrap')]
 apps CLUSTER:
         bash -c '
             set -euo pipefail
             JUSTDIR="${0}"
             CLUSTER="{{CLUSTER}}"
+            VAULT="${VAULT:-Kubernetes}"
             KUBECONFIG="${JUSTDIR}/talos/topf/{{CLUSTER}}/kubeconfig"
-            echo "=== Deploying apps for cluster: {{CLUSTER}} ==="
+            
+            echo "=== Bootstrap apps for cluster: {{CLUSTER}} ==="
             echo "Kubeconfig: ${KUBECONFIG}"
             echo ""
             
-            APPS_DIR="${JUSTDIR}/kubernetes/apps/{{CLUSTER}}"
-            
-            # Step 1: Deploy flux-system (operator + instance + addons)
-            echo "=== 1. Flux operator + instance ==="
-            kubectl apply -k "${APPS_DIR}/flux-system/" --kubeconfig "${KUBECONFIG}" 2>&1 || true
-            
-            # Step 2: Deploy all other app directories
-            echo ""
-            echo "=== 2. App namespaces + resources ==="
-            for dir in "${APPS_DIR}"/*/; do
-                basename=$(basename "${dir}")
-                # Skip flux-system (already deployed)
-                if [ "${basename}" = "flux-system" ]; then
-                    continue
-                fi
-                if [ -f "${dir}kustomization.yaml" ]; then
-                    echo "  Deploying: ${basename}"
-                    kubectl apply -k "${dir}" --kubeconfig "${KUBECONFIG}" 2>&1 || true
+            # Precondition checks
+            for cmd in minijinja-cli op helmfile kubectl; do
+                if ! command -v "$cmd" &> /dev/null; then
+                    echo "ERROR: required command \"$cmd\" not found in PATH"
+                    exit 1
                 fi
             done
             
+            # Phase 1: Namespaces + Secrets (minijinja template + 1Password injection)
+            echo "=== Phase 1: Namespaces + Secrets ==="
+            env CLUSTER="{{CLUSTER}}" minijinja-cli \
+              "${JUSTDIR}/bootstrap/minijinja-secrets/secrets.yaml.tpl" \
+              | op inject \
+              | kubectl --kubeconfig "${KUBECONFIG}" apply --server-side --force-conflicts --filename -
             echo ""
-            echo "=== Complete ==="
-            echo "Flux will sync the rest. Check status:"
-            echo "  flux get ks --all-namespaces --context {{CLUSTER}}"
+            
+            # Phase 2: CRDs (helmfile render only, extract CRDs, apply)
+            echo "=== Phase 2: CRDs ==="
+            CLUSTER="{{CLUSTER}}" helmfile --file "${JUSTDIR}/bootstrap/helmfile/crds.yaml" template \
+              | yq ea -r -e '"select(.kind == "CustomResourceDefinition")"' \
+              | kubectl --kubeconfig "${KUBECONFIG}" apply --server-side --field-manager=bootstrap --force-conflicts --filename -
+            echo ""
+            
+            # Phase 3: Core Apps (helmfile sync)
+            echo "=== Phase 3: Core Apps ==="
+            CLUSTER="{{CLUSTER}}" CLUSTER_APPS="${JUSTDIR}/kubernetes/apps/{{CLUSTER}}" \
+              helmfile --kube-context "{{CLUSTER}}" \
+              --file "${JUSTDIR}/bootstrap/helmfile/apps.yaml" sync --hide-notes
+            echo ""
+            
+            echo "=== Bootstrap Complete ==="
+            echo "Flux will now reconcile all remaining apps from Git."
+            echo "Check status: flux get ks --all-namespaces --context {{CLUSTER}}"
         ' "{{ justfile_dir() }}"

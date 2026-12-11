@@ -1,8 +1,17 @@
 ---
 # yaml-language-server: $schema=https://json.schemastore.org/helmfile
+
+# Base templates for helmfile releases.
+# Chart URL and version are resolved from the app's OCIRepository
+# (release.yaml.gotmpl reads the HelmRelease + OCIRepository files).
+# Values are extracted from the HelmRelease and have Flux postBuild
+# substitutions resolved (values.yaml.gotmpl).
+
 templates:
   default:
     chart: '{{ (fromYaml (tpl (readFile "./templates/release.yaml.gotmpl") .)).chart }}'
     version: '{{ (fromYaml (tpl (readFile "./templates/release.yaml.gotmpl") .)).version }}'
     values:
       - ./templates/values.yaml.gotmpl
+
+defaultInherit: default
