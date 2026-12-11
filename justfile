@@ -11,29 +11,28 @@ set script-interpreter := ['bash', '-euo', 'pipefail']
 [doc('Bootstrap a Talos & Kubernetes cluster end-to-end [CLUSTER=main]')]
 [group('bootstrap')]
 bootstrap CLUSTER:
-	@bash -c '
-		set -euo pipefail
-		CLUSTER="{{CLUSTER}}"
-		for cmd in op kubectl helmfile minijinja-cli talosctl yq; do
-			if ! command -v "$cmd" >/dev/null 2>&1; then
-				echo "ERROR: required command \"$cmd\" not found in PATH" >&2
-				exit 1
-			fi
-		done
-		if ! test -d "bootstrap/helmfile"; then
-			echo "ERROR: bootstrap/helmfile not found" >&2
+	script := true
+	set -euo pipefail
+	CLUSTER="{{CLUSTER}}"
+	for cmd in op kubectl helmfile minijinja-cli talosctl yq; do
+		if ! command -v "$cmd" >/dev/null 2>&1; then
+			echo "ERROR: required command \"$cmd\" not found in PATH" >&2
 			exit 1
 		fi
-		if ! test -d "bootstrap/kustomize"; then
-			echo "ERROR: bootstrap/kustomize not found" >&2
-			exit 1
-		fi
-		just bootstrap.nodes "${CLUSTER}"
-		just bootstrap.k8s "${CLUSTER}"
-		just bootstrap.kubeconfig "${CLUSTER}"
-		just bootstrap.base "${CLUSTER}"
-		just bootstrap.apps "${CLUSTER}"
-	'
+	done
+	if ! test -d "bootstrap/helmfile"; then
+		echo "ERROR: bootstrap/helmfile not found" >&2
+		exit 1
+	fi
+	if ! test -d "bootstrap/kustomize"; then
+		echo "ERROR: bootstrap/kustomize not found" >&2
+		exit 1
+	fi
+	just bootstrap.nodes "$CLUSTER"
+	just bootstrap.k8s "$CLUSTER"
+	just bootstrap.kubeconfig "$CLUSTER"
+	just bootstrap.base "$CLUSTER"
+	just bootstrap.apps "$CLUSTER"
 
 # Apply Talos configuration to all nodes
 [doc('Apply Talos configuration to all nodes')]
