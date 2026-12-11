@@ -51,9 +51,17 @@ apps CLUSTER:
             done
             
             # Phase 1: Namespaces + Secrets (minijinja template + 1Password injection)
-            echo "=== Phase 1: Namespaces + Secrets ==="
+            echo "=== Phase 1a: Namespaces + Non-TLS Secrets ==="
             minijinja-cli -D CLUSTER="{{CLUSTER}}" \
               "${JUSTDIR}/bootstrap/minijinja-secrets/secrets.yml" \
+              | op inject \
+              | kubectl --kubeconfig "${KUBECONFIG}" apply --server-side --force-conflicts --filename -
+            echo ""
+
+            # Phase 1b: TLS Secret (separate because cert values contain YAML doc separators)
+            echo "=== Phase 1b: TLS Secrets ==="
+            minijinja-cli -D CLUSTER="{{CLUSTER}}" \
+              "${JUSTDIR}/bootstrap/minijinja-secrets/secrets-tls.yml" \
               | op inject \
               | kubectl --kubeconfig "${KUBECONFIG}" apply --server-side --force-conflicts --filename -
             echo ""
