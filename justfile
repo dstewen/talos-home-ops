@@ -6,7 +6,7 @@ set shell := ['bash', '-euo', 'pipefail', '-c']
 set script-interpreter := ['bash', '-euo', 'pipefail']
 
 # Bootstrap (ported from joryirving/home-ops .taskfiles/bootstrap/Taskfile.yaml)
-include '.justfiles/bootstrap.just'
+mod? bootstrap '.justfiles/bootstrap.just'
 
 [group('talos')]
 mod? talos 'talos'
