@@ -152,6 +152,14 @@ You should see a Talos CLI prompt at the serial console. If you see a normal she
 
 ## Step 2 — Bootstrap Utility Cluster
 
+**Pre-check — Layer2VIP must be configured:**
+Before running the bootstrap, verify the Layer2VIP IP in `talos/topf/utility/all/20-network-links.yaml.tpl` matches an unused, routable IP on your network. This IP becomes the Kubernetes API server endpoint.
+- **utility:** `10.200.15.251`
+- **test:** `10.200.15.252`
+- **main:** `10.200.15.253`
+- Confirm each VIP is not already assigned to another device (`ping <VIP>`)
+- If the VIP is wrong or unreachable, the API server will not bind and nodes will be unresponsive. Reapply with `just bootstrap talos <CLUSTER>` after fixing `20-network-links.yaml.tpl`.
+
 ```bash
 just bootstrap talos CLUSTER=utility
 just bootstrap apps CLUSTER=utility
@@ -216,6 +224,8 @@ talosctl --nodes blade4 get health  # should fail
 ---
 
 ## Step 4 — Bootstrap Test Cluster
+
+**Pre-check:** Confirm `talos/topf/test/all/20-network-links.yaml.tpl` has the correct Layer2VIP (`10.200.15.252`).
 
 ```bash
 just bootstrap talos CLUSTER=test
@@ -295,6 +305,8 @@ done
 ---
 
 ## Step 6 — Bootstrap Main Cluster
+
+**Pre-check:** Confirm `talos/topf/main/all/20-network-links.yaml.tpl` has the correct Layer2VIP (`10.200.15.253`).
 
 ```bash
 just bootstrap talos CLUSTER=main
