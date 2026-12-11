@@ -17,7 +17,8 @@ helmDefaults:
   forceConflicts: true
   wait: true
   waitForJobs: true
-
+  args:
+    - --skip-crds
 bases:
   - default.yaml
 

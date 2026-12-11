@@ -7,7 +7,7 @@ set default-script
 [doc('Bootstrap Talos & Kubernetes cluster end-to-end')]
 [group('bootstrap')]
 talos CLUSTER:
-	@bash -c '
+	bash -c '
 		set -euo pipefail
 		JUSTDIR="${0}"
 		CLUSTER="{{CLUSTER}}"
@@ -30,7 +30,7 @@ talos CLUSTER:
 [doc('Bootstrap K8s apps via helmfile (joryirving pattern)')]
 [group('bootstrap')]
 apps CLUSTER:
-	@bash -c '
+	bash -c '
 		set -euo pipefail
 		JUSTDIR="${0}"
 		CLUSTER="{{CLUSTER}}"
