@@ -1,12 +1,16 @@
 ---
 # yaml-language-server: $schema=https://json.schemastore.org/helmfile
 
-# Bootstraps core applications that provide a minimal runtime base for the
-# cluster. These releases are installed first so the cluster has the resources
-# Flux needs before its own reconciliation begins.
+# Bootstraps core infrastructure applications that provide a minimal runtime
+# base for the cluster. These releases are installed first so the cluster has
+# the resources Flux needs before its own reconciliation begins.
 #
 # After this bootstrap phase, Flux is ready to take over management of the
 # application stack and continue reconciling downstream state.
+#
+# IMPORTANT: helmfile sync is only used for initial bootstrap. Flux then
+# reconciles these apps from their helmrelease.yaml files in the Git repo.
+# Do NOT re-run helmfile sync unless you need to re-bootstrap.
 
 helmDefaults:
   cleanupOnFail: true
@@ -20,10 +24,13 @@ bases:
 defaultInherit: default
 
 releases:
+  # 1. Cilium (CNI) — must be first, everything depends on it
   - name: cilium
     namespace: kube-system
+    labels:
+      app.kubernetes.io/managed-by: helmfile
     hooks:
-      - # Wait for CRDs to be available
+      - # Wait for Cilium CRDs to be available
         command: kubectl
         args:
           - wait
@@ -36,65 +43,25 @@ releases:
         events:
           - postsync
         showlogs: true
-      - # Apply Resources
-        command: kubectl
-        args:
-          - apply
-          - --namespace={{ .Release.Namespace }}
-          - --server-side
-          - --force-conflicts
-          - --filename=../../kubernetes/apps/{{ requiredEnv "CLUSTER" }}/{{ .Release.Namespace }}/{{ .Release.Name }}/networking.yaml
-        events:
-          - postsync
-        showlogs: true
 
-  - name: coredns
-    namespace: kube-system
-    needs:
-      - kube-system/cilium
-
+  # 2. Cert-manager — for TLS certificate management
   - name: cert-manager
     namespace: cert-manager
-    needs:
-      - kube-system/coredns
+    labels:
+      app.kubernetes.io/managed-by: helmfile
 
+  # 3. External-secrets + 1Password Connect — for secret management
   - name: external-secrets
     namespace: external-secrets
-    needs:
-      - cert-manager/cert-manager
+    labels:
+      app.kubernetes.io/managed-by: helmfile
 
-  - name: onepassword-connect
-    namespace: external-secrets
-    hooks:
-      - # Wait for CRDs to be available
-        command: kubectl
-        args:
-          - wait
-          - --for=create
-          - crd/clustersecretstores.external-secrets.io
-          - --timeout=2m
-        events:
-          - postsync
-        showlogs: true
-      - # Apply Resources
-        command: kubectl
-        args:
-          - apply
-          - --server-side
-          - --force-conflicts
-          - --filename=../../kubernetes/apps/base/{{ .Release.Namespace }}/{{ .Release.Name }}/clustersecretstore.yaml
-        events:
-          - postsync
-        showlogs: true
-    needs:
-      - external-secrets/external-secrets
+  # 4. Metrics server — for K8s resource metrics (kubectl top)
+  - name: metrics-server
+    namespace: kube-system
+    labels:
+      app.kubernetes.io/managed-by: helmfile
 
-  - name: flux-operator
-    namespace: flux-system
-    needs:
-      - external-secrets/onepassword-connect
-
-  - name: flux-instance
-    namespace: flux-system
-    needs:
-      - flux-system/flux-operator
+  # NOTE: prometheus-node-exporter is NOT bootstrapped via helmfile.
+  # It will be managed by Flux after the initial bootstrap.
+  # Only core infrastructure (CNI, TLS, secrets, metrics-server) goes here.

@@ -3,12 +3,12 @@
 
 # Bootstraps cluster-wide Custom Resource Definitions (CRDs) by extracting them
 # from upstream Helm charts and applying them directly with kubectl. The releases
-# below are never reconciled with helmfile apply or helmfile sync — only their
-# CRDs are rendered (via --include-crds) and piped to the cluster.
+# below are never reconciled with helmfile apply — only their CRDs are rendered
+# (via --include-crds) and piped to the cluster.
 #
 # Installing CRDs out-of-band ensures they exist before Flux begins reconciling
-# workloads that reference them, avoiding the need for dependsOn chains on nearly
-# every Kustomization that consumes a CRD-backed resource.
+# workloads that reference a CRD-backed resource, avoiding the need for
+# dependsOn chains on nearly every Kustomization that consumes a CRD.
 
 helmDefaults:
   args:
@@ -21,17 +21,13 @@ bases:
 defaultInherit: default
 
 releases:
+  - name: cert-manager
+    namespace: cert-manager
+
   - name: cloudflare-dns
     namespace: network
 
   - name: external-secrets
     namespace: external-secrets
 
-  - name: envoy-gateway
-    namespace: network
 
-  - name: grafana-operator
-    namespace: observability
-
-  - name: kube-prometheus-stack
-    namespace: observability

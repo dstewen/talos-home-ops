@@ -5,14 +5,9 @@
   default. Substitution happens on the YAML text before parsing, so scalar
   types (ints, bools) survive intact.
 
-  readFile (not exec) is required: helmfile renders values templates with the
-  chart cache dir as cwd, so relative paths only resolve via readFile, which
-  is anchored to this template's dir (hence one more ../ than in
-  release.yaml.gotmpl, whose readFile anchors to the state file).
+  Our repo: base/ is directly under apps/ (not .taskfiles/)
 */ -}}
 {{- $overrides := dict
-      "network/envoy-gateway" "../../../kubernetes/apps/base/network/envoy-gateway/app/helmrelease.yaml"
-      "observability/grafana-operator" "../../../kubernetes/apps/base/observability/grafana/operator/helmrelease.yaml"
       "flux-system/flux-instance" (printf "../../../kubernetes/clusters/%s/flux-instance/helmrelease.yaml" (requiredEnv "CLUSTER"))
 -}}
 {{- $path := index $overrides (printf "%s/%s" .Release.Namespace .Release.Name) | default (printf "../../../kubernetes/apps/base/%s/%s/helmrelease.yaml" .Release.Namespace .Release.Name) -}}
