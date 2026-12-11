@@ -54,7 +54,7 @@ kind: Secret
 metadata:
   name: onepassword-connect-credentials-secret
   namespace: external-secrets
-data:
+stringData:
   1password-credentials.json: op://Kubernetes/1password-{{ CLUSTER }}/OP_SESSION_JSON
 ---
 apiVersion: v1
@@ -70,6 +70,6 @@ kind: Secret
 metadata:
   name: davidstewen-com-tls
   namespace: network
-data:
-  tls.crt: {{ op_secret("Kubernetes", "davidstewen-com-tls", "tls.crt") }}
-  tls.key: {{ op_secret("Kubernetes", "davidstewen-com-tls", "tls.key") }}
+stringData:
+  tls.crt: op://Kubernetes/davidstewen-com-tls/tls.crt
+  tls.key: op://Kubernetes/davidstewen-com-tls/tls.key
