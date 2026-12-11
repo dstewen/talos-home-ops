@@ -52,8 +52,8 @@ apps CLUSTER:
             
             # Phase 1: Namespaces + Secrets (minijinja template + 1Password injection)
             echo "=== Phase 1: Namespaces + Secrets ==="
-            minijinja-cli --env CLUSTER \
-              "${JUSTDIR}/bootstrap/minijinja-secrets/secrets.yaml.tpl" \
+            minijinja-cli -D CLUSTER="{{CLUSTER}}" \
+              "${JUSTDIR}/bootstrap/minijinja-secrets/secrets.yml" \
               | op inject \
               | kubectl --kubeconfig "${KUBECONFIG}" apply --server-side --force-conflicts --filename -
             echo ""
