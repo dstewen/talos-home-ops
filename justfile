@@ -6,7 +6,11 @@ set shell := ['bash', '-euo', 'pipefail', '-c']
 set script-interpreter := ['bash', '-euo', 'pipefail']
 
 # Bootstrap (ported from joryirving/home-ops .taskfiles/bootstrap/Taskfile.yaml)
-mod? bootstrap '.justfiles/bootstrap.just'
+mod? boot '.justfiles/bootstrap.just'
+
+[doc('Bootstrap Talos & Kubernetes cluster end-to-end [CLUSTER=utility]')]
+bootstrap CLUSTER:
+	just boot.bootstrap {{CLUSTER}}
 
 [group('talos')]
 mod? talos 'talos'
