@@ -69,8 +69,9 @@ apps CLUSTER:
             
             # Phase 2: CRDs (helmfile render only, extract CRDs, apply)
             echo "=== Phase 2: CRDs ==="
+            YQ_FILTER=$'\x27select(.kind == "CustomResourceDefinition")\x27'
             CLUSTER="{{CLUSTER}}" helmfile --file "${JUSTDIR}/bootstrap/helmfile/crds.yaml" template \
-              | yq ea -r -e '"select(.kind == "CustomResourceDefinition")"' \
+              | yq ea -r -e "$YQ_FILTER" \
               | kubectl --kubeconfig "${KUBECONFIG}" apply --server-side --field-manager=bootstrap --force-conflicts --filename -
             echo ""
             
