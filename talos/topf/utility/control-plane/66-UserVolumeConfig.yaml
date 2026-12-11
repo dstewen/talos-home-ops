@@ -1,2 +1,0 @@
-# Removed: blades don't have 2TB WD_BLACK drives
-# UserVolumeConfig for control-plane is handled by node-specific configs in node/bladeX/

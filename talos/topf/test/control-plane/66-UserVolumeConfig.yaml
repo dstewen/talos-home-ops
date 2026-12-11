@@ -1,2 +1,0 @@
-# Removed: control-plane UserVolumeConfig handled by node-specific configs
-# (blade4 has different drive size)
