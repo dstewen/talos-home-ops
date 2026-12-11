@@ -6,10 +6,7 @@ set shell := ['bash', '-euo', 'pipefail', '-c']
 set script-interpreter := ['bash', '-euo', 'pipefail']
 
 [group('bootstrap')]
-mod? bootstrap 'bootstrap'
-
 [doc('Bootstrap full Talos & Kubernetes cluster end-to-end')]
-[group('bootstrap')]
 bootstrap CLUSTER:
 	just bootstrap.bootstrap {{CLUSTER}}
 
