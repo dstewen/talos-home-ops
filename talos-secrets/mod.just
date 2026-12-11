@@ -29,8 +29,8 @@ set script-interpreter := ['bash', '-euo', 'pipefail']
 generate CLUSTER:
     just log info "Generating secrets bundle" cluster {{CLUSTER}}
     CLUSTER={{CLUSTER}} \
-      op run --env-file="{{ source_directory() }}/.justfiles/talos/op.env" --no-masking -- \
-      envsubst < "{{ source_directory() }}/.justfiles/talos/talsecret.yaml"
+      op run --env-file="{{ justfile_dir() }}/.justfiles/talos/op.env" --no-masking -- \
+      envsubst < "{{ justfile_dir() }}/.justfiles/talos/talsecret.yaml"
 
 # === Verify secrets ===
 # Checks that 1Password is reachable and all fields exist for the cluster.
@@ -41,9 +41,9 @@ verify CLUSTER:
     just log info "Verifying 1Password access" cluster {{CLUSTER}}
     @echo "Checking op account..."
     op account get
-    @echo "Checking {{.CLUSTER}}-talos fields in 1Password..."
-    CLUSTER={{CLUSTER}} op run --env-file="{{ source_directory() }}/.justfiles/talos/op.env" --no-masking -- \
-      envsubst < "{{ source_directory() }}/.justfiles/talos/talsecret.yaml" > /dev/null
+    @echo "Checking {{CLUSTER}}-talos fields in 1Password..."
+    CLUSTER={{CLUSTER}} op run --env-file="{{ justfile_dir() }}/.justfiles/talos/op.env" --no-masking -- \
+      envsubst < "{{ justfile_dir() }}/.justfiles/talos/talsecret.yaml" > /dev/null
     just log info "Verified" cluster {{CLUSTER}}
 
 # === Show rendered secrets ===
@@ -55,9 +55,9 @@ verify CLUSTER:
 show CLUSTER:
     just log info "Showing rendered secrets" cluster {{CLUSTER}}
     @echo "=== 1Password references ==="
-    cat "{{ source_directory() }}/.justfiles/talos/op.env"
+    cat "{{ justfile_dir() }}/.justfiles/talos/op.env"
     @echo ""
     @echo "=== Rendered talsecret.yaml ==="
     CLUSTER={{CLUSTER}} \
-      op run --env-file="{{ source_directory() }}/.justfiles/talos/op.env" --no-masking -- \
-      envsubst < "{{ source_directory() }}/.justfiles/talos/talsecret.yaml"
+      op run --env-file="{{ justfile_dir() }}/.justfiles/talos/op.env" --no-masking -- \
+      envsubst < "{{ justfile_dir() }}/.justfiles/talos/talsecret.yaml"

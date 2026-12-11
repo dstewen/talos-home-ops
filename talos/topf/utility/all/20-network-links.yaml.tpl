@@ -21,7 +21,7 @@ routes:
 apiVersion: v1alpha1
 kind: Layer2VIPConfig
 link: bond0
-name: "10.200.15.254"
+name: "10.200.15.251"
 {{- end }}
 ---
 apiVersion: v1alpha1

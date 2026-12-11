@@ -16,27 +16,27 @@ set default-script
 [group('talos')]
 nodes CLUSTER:
     just log info "Listing nodes" cluster {{CLUSTER}}
-    [ -f "talos/topf/{{.CLUSTER}}/talosconfig" ] || (
+    [ -f "talos/topf/{{CLUSTER}}/talosconfig" ] || (
         just log warn "No talosconfig found, generating..."
-        cd talos/topf/{{.CLUSTER}} && topf talosconfig && cd -
+        cd talos/topf/{{CLUSTER}} && topf talosconfig && cd -
     )
-    topf --talosconfig talos/topf/{{.CLUSTER}}/talosconfig nodes --config talos/topf/{{.CLUSTER}}/topf.yaml
+    topf --talosconfig talos/topf/{{CLUSTER}}/talosconfig nodes --config talos/topf/{{CLUSTER}}/topf.yaml
 
 [doc('Apply Talos config to a node [CLUSTER=main] [NODE=required]')]
 [group('talos')]
 apply-node CLUSTER NODE:
     just log info "Applying Talos config" cluster {{CLUSTER}} node {{NODE}}
-    if [ -f "talos/topf/{{.CLUSTER}}/talosconfig" ]; then
-        talosctl --nodes {{.NODE}} apply-config --mode auto --talosconfig "talos/topf/{{.CLUSTER}}/talosconfig"
+    if [ -f "talos/topf/{{CLUSTER}}/talosconfig" ]; then
+        talosctl --nodes {{NODE}} apply-config --mode auto --talosconfig "talos/topf/{{CLUSTER}}/talosconfig"
     else
-        just log fatal "No talosconfig found for cluster {{.CLUSTER}}"
+        just log fatal "No talosconfig found for cluster {{CLUSTER}}"
     fi
 
 [doc('Upgrade Talos on a node [CLUSTER=main] [NODE=required] [VERSION=required]')]
 [group('talos')]
 upgrade-node CLUSTER NODE VERSION:
     just log info "Upgrading Talos" cluster {{CLUSTER}} node {{NODE}} version {{VERSION}}
-    talosctl --talosconfig "talos/topf/{{.CLUSTER}}/talosconfig" --nodes {{.NODE}} upgrade --image=talos:v{{.VERSION}} --timeout=10m
+    talosctl --talosconfig "talos/topf/{{CLUSTER}}/talosconfig" --nodes {{NODE}} upgrade --image=talos:v{{VERSION}} --timeout=10m
 
 [doc('Upgrade Kubernetes across the cluster [CLUSTER=main] [VERSION=required]')]
 [group('talos')]
@@ -49,27 +49,27 @@ upgrade-k8s CLUSTER VERSION:
 [group('talos')]
 reset-node CLUSTER NODE:
     just log info "Resetting Talos node" cluster {{CLUSTER}} node {{NODE}}
-    talosctl --talosconfig "talos/topf/{{.CLUSTER}}/talosconfig" reset --nodes {{.NODE}} --graceful --system-labels-to-wipe STATE --system-labels-to-wipe EPHEMERAL --reboot --wait --timeout 30m
+    talosctl --talosconfig "talos/topf/{{CLUSTER}}/talosconfig" reset --nodes {{NODE}} --graceful --system-labels-to-wipe STATE --system-labels-to-wipe EPHEMERAL --reboot --wait --timeout 30m
 
 [doc('Generate kubeconfig for cluster [CLUSTER=main]')]
 [group('talos')]
 kubeconfig CLUSTER:
     just log info "Generating kubeconfig" cluster {{CLUSTER}}
-    if [ -f "talos/topf/{{.CLUSTER}}/talosconfig" ]; then
-        talosctl kubeconfig --talosconfig "talos/topf/{{.CLUSTER}}/talosconfig" --nodes "$(kubectl --context {{CLUSTER}} get nodes --no-headers -o custom-columns=NAME:.metadata.name | head -1)" "{{.ROOT_DIR}}/kubeconfig-{{CLUSTER}}"
+    if [ -f "talos/topf/{{CLUSTER}}/talosconfig" ]; then
+        talosctl kubeconfig --talosconfig "talos/topf/{{CLUSTER}}/talosconfig" --nodes "$(kubectl --context {{CLUSTER}} get nodes --no-headers -o custom-columns=NAME:.metadata.name | head -1)" "{{justfile_dir()}}/kubeconfig-{{CLUSTER}}"
     else
-        just log fatal "No talosconfig found for cluster {{.CLUSTER}}"
+        just log fatal "No talosconfig found for cluster {{CLUSTER}}"
     fi
 
 [doc('Render Talos machine configs to output/ directory [CLUSTER=main]')]
 [group('talos')]
 render CLUSTER:
     just log info "Rendering Talos configs" cluster {{CLUSTER}}
-    cd "talos/topf/{{.CLUSTER}}" && topf render --config topf.yaml --output output
-    just log info "Rendered configs are in talos/topf/{{.CLUSTER}}/output/"
+    cd "talos/topf/{{CLUSTER}}" && topf render --config topf.yaml --output output
+    just log info "Rendered configs are in talos/topf/{{CLUSTER}}/output/"
 
 [doc('Show what an apply would change (dry run) [CLUSTER=main]')]
 [group('talos')]
 diff CLUSTER:
     just log info "Diffing Talos config" cluster {{CLUSTER}}
-    cd "talos/topf/{{.CLUSTER}}" && topf apply --dry-run --config topf.yaml
+    cd "talos/topf/{{CLUSTER}}" && topf apply --dry-run --config topf.yaml
