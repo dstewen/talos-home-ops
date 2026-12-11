@@ -58,12 +58,13 @@ apps CLUSTER:
               | kubectl --kubeconfig "${KUBECONFIG}" apply --server-side --force-conflicts --filename -
             echo ""
 
-            # Phase 1b: TLS Secret (separate because cert values contain YAML doc separators)
+            # Phase 1b: TLS Secret (use kubectl create secret tls to avoid PEM content YAML parsing issues)
             echo "=== Phase 1b: TLS Secrets ==="
-            minijinja-cli -D CLUSTER="{{CLUSTER}}" \
-              "${JUSTDIR}/bootstrap/minijinja-secrets/secrets-tls.yml" \
-              | op inject \
-              | kubectl --kubeconfig "${KUBECONFIG}" apply --server-side --force-conflicts --filename -
+            kubectl --kubeconfig "${KUBECONFIG}" create secret tls davidstewen-com-tls \
+              --cert=<(op read "op://${VAULT}/davidstewen-com-tls/tls.crt") \
+              --key=<(op read "op://${VAULT}/davidstewen-com-tls/tls.key") \
+              -n network --dry-run=client -o yaml \
+              | kubectl --kubeconfig "${KUBECONFIG}" apply --server-side --force-conflicts --validate=false -f -
             echo ""
             
             # Phase 2: CRDs (helmfile render only, extract CRDs, apply)
