@@ -1,23 +1,20 @@
 set quiet
 set minimum-version := '1.55.1'
 set default-list
-set default-script
-set shell := ['bash', '-euo', 'pipefail', '-c']
-set script-interpreter := ['bash', '-euo', 'pipefail']
 
 # === Bootstrap ===
 # Usage:
-#   just bootstrap utility             — full bootstrap (all tasks)
-#   just nodes utility                 — apply Talos config only
-#   just k8s utility                   — bootstrap k8s only
-#   just kubeconfig utility            — fetch kubeconfig only
-#   just base utility                  — apply base manifests only
-#   just apps utility                  — sync helmfile only
+#   just bootstrap utility     — full bootstrap (all tasks)
+#   just nodes utility         — apply Talos config only
+#   just k8s utility           — bootstrap k8s only
+#   just kubeconfig utility    — fetch kubeconfig only
+#   just base utility          — apply base manifests only
+#   just apps utility          — sync helmfile only
 
 [doc('Bootstrap a Talos & Kubernetes cluster end-to-end [CLUSTER=main]')]
 [group('bootstrap')]
 bootstrap CLUSTER:
-	[script(bash)]
+	#!/usr/bin/env bash
 	set -euo pipefail
 	CLUSTER="{{CLUSTER}}"
 
@@ -45,6 +42,8 @@ bootstrap CLUSTER:
 [doc('Apply Talos configuration to all nodes')]
 [group('bootstrap')]
 nodes CLUSTER:
+	#!/usr/bin/env bash
+	set -euo pipefail
 	TALOS_DIR="talos/topf/{{CLUSTER}}"
 	NODES=$(talosctl --talosconfig "${TALOS_DIR}/talosconfig" config info --output yaml | yq -r '.nodes | join(" ")')
 	for ITEM in ${NODES}; do
@@ -60,6 +59,8 @@ nodes CLUSTER:
 [doc('Bootstrap Kubernetes via Talos')]
 [group('bootstrap')]
 k8s CLUSTER:
+	#!/usr/bin/env bash
+	set -euo pipefail
 	TALOS_DIR="talos/topf/{{CLUSTER}}"
 	CONTROLLER=$(talosctl --talosconfig "${TALOS_DIR}/talosconfig" config info --output yaml | yq -r '.endpoints[0]')
 	until out=$(talosctl --talosconfig "${TALOS_DIR}/talosconfig" --nodes "${CONTROLLER}" bootstrap 2>&1 || true) && echo "${out}" | grep -q "AlreadyExists"; do
@@ -70,38 +71,48 @@ k8s CLUSTER:
 [doc('Fetch kubeconfig from the cluster')]
 [group('bootstrap')]
 kubeconfig CLUSTER:
-	TALOS_DIR="talos/topf/{{CLUSTER}}"
-	KUBECONFIG_DIR="kubernetes/clusters/{{CLUSTER}}"
-	CONTROLLER=$(talosctl --talosconfig "${TALOS_DIR}/talosconfig" config info --output yaml | yq -r '.endpoints[0]')
-	talosctl --talosconfig "${TALOS_DIR}/talosconfig" kubeconfig --nodes "${CONTROLLER}" -f --force-context-name "{{CLUSTER}}" "${KUBECONFIG_DIR}"
+	#!/usr/bin/env bash
+	set -euo pipefail
+	CLUSTER="{{CLUSTER}}"
+	KUBECONFIG_DIR="kubernetes/clusters/${CLUSTER}"
+	mkdir -p "${KUBECONFIG_DIR}"
+	CONTROLLER=$(talosctl --talosconfig "talos/topf/${CLUSTER}/talosconfig" config info --output yaml | yq -r '.endpoints[0]')
+	talosctl --talosconfig "talos/topf/${CLUSTER}/talosconfig" kubeconfig --nodes "${CONTROLLER}" -f --force-context-name "${CLUSTER}" "${KUBECONFIG_DIR}"
 
 [doc('Apply base manifests (namespaces + secrets + CRDs)')]
 [group('bootstrap')]
 base CLUSTER:
+	#!/usr/bin/env bash
+	set -euo pipefail
+	export CLUSTER="{{CLUSTER}}"
 	# Wait for nodes to register
-	until kubectl --context "{{CLUSTER}}" get nodes --no-headers 2>/dev/null | grep -q .; do
+	until kubectl --context "${CLUSTER}" get nodes --no-headers 2>/dev/null | grep -q .; do
 		echo "Waiting for nodes to register..."
 		sleep 5
 	done
-
 	# Namespaces + secrets (templated + op inject)
-	minijinja-cli "bootstrap/kustomize/secrets.yaml.tpl" --cl-arg CLUSTER="{{CLUSTER}}" | op inject | kubectl --context "{{CLUSTER}}" apply --server-side --force-conflicts --filename -
-
+	minijinja-cli "bootstrap/kustomize/secrets.yaml.tpl" --cl-arg CLUSTER="${CLUSTER}" | op inject | kubectl --context "${CLUSTER}" apply --server-side --force-conflicts --filename -
 	# CRDs from helmfile (render only, extract CRDs, apply)
 	helmfile --file "bootstrap/helmfile/crds.yaml" template \
 		| yq ea -r -e 'select(.kind == "CustomResourceDefinition")' \
-		| kubectl --context "{{CLUSTER}}" apply --server-side --field-manager bootstrap --force-conflicts --filename -
+		| kubectl --context "${CLUSTER}" apply --server-side --field-manager bootstrap --force-conflicts --filename -
 
 [doc('Sync bootstrap applications via helmfile')]
 [group('bootstrap')]
 apps CLUSTER:
-	helmfile --kube-context "{{CLUSTER}}" --file "bootstrap/helmfile/apps.yaml" sync --hide-notes
+	#!/usr/bin/env bash
+	set -euo pipefail
+	export CLUSTER="{{CLUSTER}}"
+	helmfile --kube-context "${CLUSTER}" --file "bootstrap/helmfile/apps.yaml" sync --hide-notes
 
 # Run helmfile (crds + apps) manually
 [doc('Run helmfile (crds + apps) manually')]
 [group('bootstrap')]
 helmfile CLUSTER:
+	#!/usr/bin/env bash
+	set -euo pipefail
+	export CLUSTER="{{CLUSTER}}"
 	helmfile --file "bootstrap/helmfile/crds.yaml" template \
 		| yq ea -r -e 'select(.kind == "CustomResourceDefinition")' \
 		| kubectl apply --server-side --field-manager bootstrap --force-conflicts --filename -
-	helmfile --kube-context "{{CLUSTER}}" --file "bootstrap/helmfile/apps.yaml" sync --hide-notes
+	helmfile --kube-context "${CLUSTER}" --file "bootstrap/helmfile/apps.yaml" sync --hide-notes
