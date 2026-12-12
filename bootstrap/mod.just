@@ -2,114 +2,107 @@ set no-exit-message
 set quiet
 set default-list
 set default-script
+set script-interpreter := ['bash', '-euo', 'pipefail']
 
-# === Full cluster bootstrap (per-cluster) ===
-# Ported from joryirving/home-ops: task cluster
-# Runs: nodes → k8s → kubeconfig → flux → base → done
+# === Bootstrap (module: `bootstrap/<recipe> <cluster>`) ===
+# Usage:
+#   just bootstrap utility                          — full bootstrap (all tasks)
+#   just bootstrap.nodes utility                    — apply Talos config only
+#   just bootstrap.k8s utility                      — bootstrap k8s only
+#   just bootstrap.kubeconfig utility               — fetch kubeconfig only
+#   just bootstrap.base utility                     — apply base manifests only
+#   just bootstrap.apps utility                     — sync helmfile only
+
+# Bootstrap full cluster end-to-end
 [doc('Bootstrap full Talos & Kubernetes cluster end-to-end')]
 [group('bootstrap')]
 bootstrap CLUSTER:
-	@bash -c '
-		set -euo pipefail
-		JUSTDIR="${0}"
-		CLUSTER="{{CLUSTER}}"
-		VAULT="${VAULT:-Kubernetes}"
-		export CLUSTER
-		export VAULT
-		TALOS_DIR="${JUSTDIR}/talos/topf/{{CLUSTER}}"
-		KUBECONFIG="${TALOS_DIR}/kubeconfig"
+	[script(bash)]
+	set -euo pipefail
+	CLUSTER="{{CLUSTER}}"
 
-		echo "=== Bootstrap {{CLUSTER}} ==="
-		echo ""
+	for cmd in op kubectl helmfile minijinja-cli talosctl yq; do
+		if ! command -v "$cmd" >/dev/null 2>&1; then
+			echo "ERROR: required command \"$cmd\" not found in PATH" >&2
+			exit 1
+		fi
+	done
+	if ! test -d "bootstrap/helmfile"; then
+		echo "ERROR: bootstrap/helmfile not found" >&2
+		exit 1
+	fi
+	if ! test -d "bootstrap/kustomize"; then
+		echo "ERROR: bootstrap/kustomize not found" >&2
+		exit 1
+	fi
 
-		# Precondition checks
-		for cmd in minijinja-cli op talosctl kubectl yq; do
-			if ! command -v "$cmd" &> /dev/null; then
-				echo "ERROR: required command \"$cmd\" not found in PATH"
-				exit 1
+	just bootstrap.nodes "${CLUSTER}"
+	just bootstrap.k8s "${CLUSTER}"
+	just bootstrap.kubeconfig "${CLUSTER}"
+	just bootstrap.base "${CLUSTER}"
+	just bootstrap.apps "${CLUSTER}"
+
+# Apply Talos configuration to all nodes
+[export]
+[doc('Apply Talos configuration to all nodes')]
+[group('bootstrap')]
+nodes CLUSTER:
+	TALOS_DIR="talos/topf/{{CLUSTER}}"
+	NODES=$(talosctl --talosconfig "${TALOS_DIR}/talosconfig" config info --output yaml | yq -r '.nodes | join(" ")')
+	for ITEM in ${NODES}; do
+		if ! out=$(talosctl --talosconfig "${TALOS_DIR}/talosconfig" --nodes "${ITEM}" apply-config --insecure 2>&1); then
+			if echo "${out}" | grep -q "certificate required"; then
+				echo "Talos already configured, skipping ${ITEM}"
+			else
+				echo "${out}" && exit 1
 			fi
-		done
+		fi
+	done
 
-		# Step 1: Generate Talos secrets & apply cluster config
-		echo "=== Step 1: Talos cluster config ==="
-		op run --env-file="${JUSTDIR}/.justfiles/talos/op.env" --no-masking -- \
-		  envsubst < "${JUSTDIR}/.justfiles/talos/talsecret.yaml" > /dev/null
-		topf apply --auto-bootstrap --confirm=false
-		topf talosconfig > "${TALOS_DIR}/talosconfig"
-		topf kubeconfig --validity 8760h > "${KUBECONFIG}"
-		echo ""
+# Bootstrap Kubernetes via Talos
+[export]
+[doc('Bootstrap Kubernetes via Talos')]
+[group('bootstrap')]
+k8s CLUSTER:
+	TALOS_DIR="talos/topf/{{CLUSTER}}"
+	CONTROLLER=$(talosctl --talosconfig "${TALOS_DIR}/talosconfig" config info --output yaml | yq -r '.endpoints[0]')
+	until out=$(talosctl --talosconfig "${TALOS_DIR}/talosconfig" --nodes "${CONTROLLER}" bootstrap 2>&1 || true) && echo "${out}" | grep -q "AlreadyExists"; do
+		echo "Kubernetes bootstrap in progress, retrying in 5s..."
+		sleep 5
+	done
 
-		# Step 2: Wait for Kubernetes API
-		echo "=== Step 2: Waiting for Kubernetes API ==="
-		for i in $(seq 1 60); do
-			if kubectl --kubeconfig "${KUBECONFIG}" get nodes 2>/dev/null; then
-				break
-			fi
-			if [ "$i" -eq 60 ]; then
-				echo "ERROR: Kubernetes API not ready after 5 minutes"
-				exit 1
-			fi
-			sleep 5
-		done
+# Fetch kubeconfig from the cluster
+[export]
+[doc('Fetch kubeconfig from the cluster')]
+[group('bootstrap')]
+kubeconfig CLUSTER:
+	TALOS_DIR="talos/topf/{{CLUSTER}}"
+	KUBECONFIG_DIR="kubernetes/clusters/{{CLUSTER}}"
+	CONTROLLER=$(talosctl --talosconfig "${TALOS_DIR}/talosconfig" config info --output yaml | yq -r '.endpoints[0]')
+	talosctl --talosconfig "${TALOS_DIR}/talosconfig" kubeconfig --nodes "${CONTROLLER}" -f --force-context-name "{{CLUSTER}}" "${KUBECONFIG_DIR}"
 
-		# Wait for nodes to register
+# Apply base manifests (namespaces + secrets + CRDs)
+[export]
+[doc('Apply base manifests (namespaces + secrets + CRDs)')]
+[group('bootstrap')]
+base CLUSTER:
+	# Wait for nodes to register
+	until kubectl --context "{{CLUSTER}}" get nodes --no-headers 2>/dev/null | grep -q .; do
 		echo "Waiting for nodes to register..."
-		until kubectl --kubeconfig "${KUBECONFIG}" get nodes --no-headers 2>/dev/null | grep -q .; do
-			sleep 5
-		done
-		echo "Nodes registered."
-		echo ""
+		sleep 5
+	done
 
-		# Step 3: Bootstrap Flux
-		echo "=== Step 3: Bootstrap Flux ==="
-		kubectl --kubeconfig "${KUBECONFIG}" apply -k "${JUSTDIR}/kubernetes/apps/{{CLUSTER}}/flux-system"
-		echo ""
+	# Namespaces + secrets (templated + op inject)
+	minijinja-cli "bootstrap/kustomize/secrets.yaml.tpl" --cl-arg CLUSTER="{{CLUSTER}}" | op inject | kubectl --context "{{CLUSTER}}" apply --server-side --force-conflicts --filename -
 
-		# Step 4: Wait for Flux to be ready
-		echo "=== Step 4: Waiting for Flux ==="
-		for i in $(seq 1 30); do
-			if kubectl --kubeconfig "${KUBECONFIG}" -n flux-system get deployment flux-controller &>/dev/null; then
-				break
-			fi
-			if [ "$i" -eq 30 ]; then
-				echo "ERROR: Flux controller not ready"
-				exit 1
-			fi
-			sleep 5
-		done
-		echo "Flux ready."
-		echo ""
+	# CRDs from helmfile (render only, extract CRDs, apply)
+	helmfile --file "bootstrap/helmfile/crds.yaml" template \
+		| yq ea -r -e 'select(.kind == "CustomResourceDefinition")' \
+		| kubectl --context "{{CLUSTER}}" apply --server-side --field-manager bootstrap --force-conflicts --filename -
 
-		# Step 5: Apply namespaces + secrets + CRDs
-		echo "=== Step 5: Namespaces + Secrets + CRDs ==="
-
-		# Namespaces + non-TLS secrets
-		minijinja-cli -D CLUSTER="{{CLUSTER}}" \
-		  "${JUSTDIR}/bootstrap/minijinja-secrets/secrets.yml" \
-		  | op inject \
-		  | kubectl --kubeconfig "${KUBECONFIG}" apply --server-side --force-conflicts --filename -
-
-		# TLS secret
-		tmpdir=$(mktemp -d)
-		trap "rm -rf $tmpdir" EXIT
-		op read "op://${VAULT}/davidstewen-com-tls/tls.crt" > "$tmpdir/tls.crt"
-		op read "op://${VAULT}/davidstewen-com-tls/tls.key" > "$tmpdir/tls.key"
-		kubectl --kubeconfig "${KUBECONFIG}" create secret tls davidstewen-com-tls \
-		  --cert="$tmpdir/tls.crt" \
-		  --key="$tmpdir/tls.key" \
-		  -n network --dry-run=client -o yaml \
-		  | kubectl --kubeconfig "${KUBECONFIG}" apply --server-side --force-conflicts --validate=false -f -
-
-		# CRDs
-		CLUSTER="{{CLUSTER}}" helmfile --file "${JUSTDIR}/bootstrap/helmfile/crds.yaml" template \
-		  | yq ea -r -e "select(.kind == \"CustomResourceDefinition\")" \
-		  | kubectl --kubeconfig "${KUBECONFIG}" apply --server-side --field-manager bootstrap --force-conflicts --filename -
-
-		echo ""
-
-		# Step 6: Done — Flux takes over
-		echo "=== Step 6: Flux is now reconciling ==="
-		echo ""
-		echo "Bootstrap complete. Flux will deploy all apps from kubernetes/apps/{{CLUSTER}}/."
-		echo "Monitor with: kubectl --kubeconfig ${KUBECONFIG} get pods -A -w"
-	' "{{ justfile_dir() }}"
+# Sync bootstrap applications via helmfile
+[export]
+[doc('Sync bootstrap applications via helmfile')]
+[group('bootstrap')]
+apps CLUSTER:
+	helmfile --kube-context "{{CLUSTER}}" --file "bootstrap/helmfile/apps.yaml" sync --hide-notes
