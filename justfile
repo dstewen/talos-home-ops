@@ -85,17 +85,19 @@ base CLUSTER:
 	#!/usr/bin/env bash
 	set -euo pipefail
 	export CLUSTER="{{CLUSTER}}"
+	KUBECONFIG="talos/topf/${CLUSTER}/kubeconfig"
+	CTX="topf@${CLUSTER}"
 	# Wait for nodes to register
-	until kubectl --context "${CLUSTER}" get nodes --no-headers 2>/dev/null | grep -q .; do
+	until kubectl --kubeconfig "${KUBECONFIG}" --context "${CTX}" get nodes --no-headers 2>/dev/null | grep -q .; do
 		echo "Waiting for nodes to register..."
 		sleep 5
 	done
 	# Namespaces + secrets (templated + op inject)
-	minijinja-cli "bootstrap/kustomize/secrets.yaml.tpl" --cl-arg CLUSTER="${CLUSTER}" | op inject | kubectl --context "${CLUSTER}" apply --server-side --force-conflicts --filename -
+	minijinja-cli "bootstrap/kustomize/secrets.yaml.tpl" --cl-arg CLUSTER="${CLUSTER}" | op inject | kubectl --kubeconfig "${KUBECONFIG}" --context "${CTX}" apply --server-side --force-conflicts --filename -
 	# CRDs from helmfile (render only, extract CRDs, apply)
 	helmfile --file "bootstrap/helmfile/crds.yaml" template \
 		| yq ea -r -e 'select(.kind == "CustomResourceDefinition")' \
-		| kubectl --context "${CLUSTER}" apply --server-side --field-manager bootstrap --force-conflicts --filename -
+		| kubectl --kubeconfig "${KUBECONFIG}" --context "${CTX}" apply --server-side --field-manager bootstrap --force-conflicts --filename -
 
 [doc('Sync bootstrap applications via helmfile')]
 [group('bootstrap')]
