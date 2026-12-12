@@ -8,9 +8,15 @@ components:
 replacements:
   - path: ../../../components/replacements/ks.yaml
 resources:
+  - ../../../base/flux-system/cluster-info
   - ./addons.yaml
-  - ./cluster-info.yaml
   - ./flux-operator.yaml
   - ./headlamp.yaml
   - ./konflate.yaml
   - ./tofu-controller.yaml
+postBuild:
+  substitute:
+    CLUSTER_NAME: utility
+    CLUSTER: utility
+    DNS_ZONE: davidstewen.com
+    SUBDOMAIN_SUFFIX: "-utility"
