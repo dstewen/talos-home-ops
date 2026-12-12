@@ -1,0 +1,30 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/source.extensions.fluxcd.io/artifactgenerator_v1beta1.json
+# Discovers main apps from kubernetes/apps/main/{namespace}/apps/{app} directories:
+# adding or removing an app directory adds or garbage-collects its artifact with no
+# inventory edits. Each artifact holds the shared base app, this cluster's consumer
+# KS (apps tree), any cluster-local config under apps/{app}/config, and shared
+# components. flux-operator, flux-instance, cluster-apps and external sources stay
+# Git-backed.
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: apps
+spec:
+  sources:
+    - alias: repo
+      kind: GitRepository
+      name: flux-system
+      namespace: flux-system
+  pathPattern: "@repo/kubernetes/apps/main/{namespace}/apps/{app}"
+  artifacts:
+    - name: "{app}"
+      originRevision: "@repo"
+      copy:
+        - from: "@repo/kubernetes/apps/main/{namespace}/apps/{app}/**"
+          to: "@artifact/kubernetes/apps/main/{namespace}/apps/{app}/"
+        - from: "@repo/kubernetes/apps/base/{namespace}/{app}/**"
+          to: "@artifact/kubernetes/apps/base/{namespace}/{app}/"
+          optional: true
+        - from: "@repo/kubernetes/components/**"
+          to: "@artifact/kubernetes/components/"

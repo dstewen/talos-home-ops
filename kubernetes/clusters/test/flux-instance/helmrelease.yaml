@@ -1,0 +1,57 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: flux-instance
+  namespace: flux-system
+spec:
+  interval: 1h
+  chart:
+    kind: OCIRepository
+    spec:
+      ref:
+        tag: 0.65.0
+      url: oci://ghcr.io/controlplaneio-fluxcd/charts/flux-instance
+  dependsOn:
+    - name: flux-operator
+      namespace: flux-system
+  values:
+    commonAnnotations:
+      fluxcd.controlplane.io/reconcileArtifactEvery: 1h
+    instance:
+      cluster:
+        networkPolicy: false
+      components:
+        - source-controller
+        - kustomize-controller
+        - helm-controller
+        - notification-controller
+        - source-watcher
+      sync:
+        kind: GitRepository
+        name: flux-system
+        url: https://github.com/dstewen/talos-home-ops
+        ref: refs/heads/main
+        path: kubernetes/clusters/test
+        interval: 15m
+      kustomize:
+        patches:
+          - patch: |-
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --concurrent=10
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: --requeue-dependency=5s
+            target:
+              kind: Deployment
+              name: (kustomize-controller|helm-controller|source-controller)
+          - patch: |-
+              apiVersion: apps
+              kind: Deployment
+              metadata:
+                name: all
+              spec:
+                template:
+                  spec:
