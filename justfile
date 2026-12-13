@@ -102,7 +102,7 @@ base CLUSTER:
 		sleep 5
 	done
 	# Namespaces + secrets (templated + op inject)
-	minijinja-cli --cl-arg CLUSTER="${CLUSTER}" "bootstrap/kustomize/secrets.yaml.tpl" | op inject | kubectl --kubeconfig "${KUBECONFIG}" --context "${CTX}" apply --server-side --force-conflicts --filename -
+	minijinja-cli -D CLUSTER="${CLUSTER}" "bootstrap/kustomize/secrets.yaml.tpl" | op inject | kubectl --kubeconfig "${KUBECONFIG}" --context "${CTX}" apply --server-side --force-conflicts --filename -
 	# CRDs from helmfile (render only, extract CRDs, apply)
 	helmfile --file "bootstrap/helmfile/crds.yaml" template \
 		| yq ea -r -e 'select(.kind == "CustomResourceDefinition")' \
