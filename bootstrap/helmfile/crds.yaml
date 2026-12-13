@@ -21,13 +21,25 @@ bases:
 defaultInherit: default
 
 releases:
-  - name: cert-manager
-    namespace: cert-manager
-
   - name: cloudflare-dns
     namespace: network
 
   - name: external-secrets
     namespace: external-secrets
+
+  - name: envoy-gateway
+    namespace: network
+
+  - name: grafana-operator
+    namespace: observability
+
+  - name: kube-prometheus-stack
+    namespace: observability
+
+  - name: grafana-operator
+    namespace: observability
+
+  - name: kube-prometheus-stack
+    namespace: observability
 
 
