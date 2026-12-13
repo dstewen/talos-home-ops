@@ -45,11 +45,20 @@ nodes CLUSTER:
 	#!/usr/bin/env bash
 	set -euo pipefail
 	TALOS_DIR="talos/topf/{{CLUSTER}}"
-	NODES=$(talosctl --talosconfig "${TALOS_DIR}/talosconfig" config info --output yaml | yq -r '.nodes | join(" ")')
-	for ITEM in ${NODES}; do
-		if ! out=$(talosctl --talosconfig "${TALOS_DIR}/talosconfig" --nodes "${ITEM}" apply-config --insecure 2>&1); then
+	# Render machine configs from topf patches
+	topf --topfconfig "${TALOS_DIR}/topf.yaml" render -o "${TALOS_DIR}/rendered"
+	# Apply rendered configs to each node
+	for NODE_FILE in "${TALOS_DIR}/rendered"/*.yaml; do
+		NODE_HOST=$(basename "${NODE_FILE}" .yaml)
+		NODE_IP=$(grep -A1 "${NODE_HOST}" "${TALOS_DIR}/topf.yaml" | grep ip | awk '{print $2}')
+		if [ -z "${NODE_IP}" ]; then
+			echo "ERROR: could not find IP for node ${NODE_HOST}" >&2
+			exit 1
+		fi
+		echo "Applying ${NODE_HOST} (${NODE_IP})..."
+		if ! out=$(talosctl --talosconfig "${TALOS_DIR}/talosconfig" --nodes "${NODE_IP}" apply-config --insecure --file "${NODE_FILE}" 2>&1); then
 			if echo "${out}" | grep -q "certificate required"; then
-				echo "Talos already configured, skipping ${ITEM}"
+				echo "Talos already configured, skipping ${NODE_HOST}"
 			else
 				echo "${out}" && exit 1
 			fi
