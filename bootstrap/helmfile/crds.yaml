@@ -36,10 +36,4 @@ releases:
   - name: kube-prometheus-stack
     namespace: observability
 
-  - name: grafana-operator
-    namespace: observability
-
-  - name: kube-prometheus-stack
-    namespace: observability
-
 
