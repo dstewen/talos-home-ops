@@ -47,12 +47,12 @@ spec:
     matchLabels:
       kubernetes.io/os: linux
   bgpInstances:
-    - name: cilium
-      localASN: 64515
+    - name: instance-65001
+      localASN: 65001
       peers:
-        - name: unifi
-          peerASN: 64513
-          peerAddress: 192.168.1.1
+        - name: peer-65000-v4
+          peerASN: 65000
+          peerAddress: 10.200.15.1
           peerConfigRef:
             name: l3-bgp-peer-config
 ---
