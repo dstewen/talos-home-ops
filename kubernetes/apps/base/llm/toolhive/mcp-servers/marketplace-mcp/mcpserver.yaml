@@ -5,7 +5,7 @@ kind: MCPServer
 metadata:
   name: marketplace-mcp
 spec:
-  image: ghcr.io/misospace/marketplace-mcp:main@sha256:2ac2f1e5b23b1b1a62b3810190d937fa5978dd77bd511a2b14198b8b8fc4e512
+  image: ghcr.io/misospace/marketplace-mcp:main@sha256:464f8d5626ff893c8875bf23fbc49f3fe049962a9ca10dc0ef8aa5857092acf9
   transport: streamable-http
   mcpPort: 8080
   env:
