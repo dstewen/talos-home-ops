@@ -11,7 +11,7 @@
 */ -}}
 {{- $overrides := dict
       "flux-system/flux-instance" (printf "../../kubernetes/clusters/%s/flux-instance/helmrelease.yaml" (requiredEnv "CLUSTER"))
-      "network/envoy-gateway" "../../kubernetes/apps/base/network/envoy-gateway/app/helmrelease.yaml"
+      "network/envoy-gateway" "../../kubernetes/apps/base/network/envoy-gateway/helmrelease.yaml"
       "observability/grafana-operator" "../../kubernetes/apps/base/observability/grafana/operator/helmrelease.yaml"
 -}}
 {{- $path := index $overrides (printf "%s/%s" .Release.Namespace .Release.Name) | default (printf "../../kubernetes/apps/base/%s/%s/helmrelease.yaml" .Release.Namespace .Release.Name) -}}
