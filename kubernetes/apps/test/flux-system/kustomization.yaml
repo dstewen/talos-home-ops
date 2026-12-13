@@ -9,7 +9,6 @@ replacements:
   - path: ../../../components/replacements/ks.yaml
 resources:
   - ./addons.yaml
-  - ./cluster-info.yaml
   - ./flux-operator.yaml
   - ./headlamp.yaml
   - ./konflate.yaml
