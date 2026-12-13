@@ -7,3 +7,4 @@ resources:
   - ./artifactgenerator.yaml
   - ./helmrelease.yaml
   - ./prometheusrule.yaml
+  - ../cluster-info.yaml
