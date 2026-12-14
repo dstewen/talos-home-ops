@@ -5,7 +5,7 @@ kind: ExternalSecret
 metadata:
   name: tls-cert-sync
 spec:
-  refreshPolicy: OnUpdate
+  refreshPolicy: OnChange
   secretStoreRef:
     kind: ClusterSecretStore
     name: onepassword
