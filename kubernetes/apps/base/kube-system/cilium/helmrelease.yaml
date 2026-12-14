@@ -12,13 +12,11 @@ spec:
   dependsOn: []
   values:
     autoDirectNodeRoutes: true
-    bandwidthManager:
-      enabled: true
-      bbr: true
     bgpControlPlane:
       enabled: true
     bpf:
       datapathMode: veth
+      hostLegacyRouting: true
       masquerade: true
       preallocateMaps: true
     bpfClockProbe: true
@@ -32,8 +30,7 @@ spec:
       exclusive: false
     dashboards:
       enabled: true
-    devices: bond+
-    enableIPv4BIGTCP: true
+    devices: bond0+
     endpointRoutes:
       enabled: true
     envoy:
