@@ -83,4 +83,4 @@ spec:
           snapshot.storage.kubernetes.io/is-default-class: "true"
         deletionPolicy: Delete
         parameters:
-          csi.storage.k8s.io/snapshotter-secret-name: ""
+          type: local-hostpath
