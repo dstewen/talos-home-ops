@@ -18,4 +18,4 @@ resources:
   - ./matter-server.yaml
   - ./mosquitto.yaml
   # - ./rtlamr2mqtt.yaml ##RTL in use for ACARS
-  - ./zigbee.yaml
+  # - ./zigbee.yaml
