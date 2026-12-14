@@ -7,9 +7,6 @@ metadata:
 spec:
   interval: 1h
   path: ./kubernetes/apps/base/storage/democratic-csi
-  postBuild:
-    substitute:
-      STORAGE_PATH: /var/mnt/local-hostpath ##Swap on next rebuild
   targetNamespace: storage
   wait: false
   prune: true
