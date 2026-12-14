@@ -7,4 +7,3 @@ resources:
   - ./artifactgenerator.yaml
   - ./helmrelease.yaml
   - ./prometheusrule.yaml
-  - ../app.yaml
