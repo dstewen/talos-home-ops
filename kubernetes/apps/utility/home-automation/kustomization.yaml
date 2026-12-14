@@ -15,7 +15,6 @@ patches:
 replacements:
   - path: ../../../components/replacements/ks.yaml
 resources:
-  - ./home-assistant.yaml
   - ./matter-server.yaml
   - ./mosquitto.yaml
   # - ./rtlamr2mqtt.yaml ##RTL in use for ACARS
