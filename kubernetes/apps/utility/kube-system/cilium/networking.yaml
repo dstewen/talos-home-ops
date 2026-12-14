@@ -47,8 +47,8 @@ spec:
     matchLabels:
       kubernetes.io/os: linux
   bgpInstances:
-    - name: instance-65001
-      localASN: 65001
+    - name: instance-65002
+      localASN: 65002
       peers:
         - name: peer-65000-v4
           peerASN: 65000
