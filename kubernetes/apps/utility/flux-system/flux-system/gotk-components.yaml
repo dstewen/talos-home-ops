@@ -69,6 +69,8 @@ spec:
     ports:
     - port: 9292
       protocol: TCP
+    - port: 9090
+      protocol: TCP
   podSelector:
     matchLabels:
       app: notification-controller
