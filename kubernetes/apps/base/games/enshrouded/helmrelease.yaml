@@ -66,14 +66,8 @@ spec:
         annotations:
           lbipam.cilium.io/ips: 192.168.20.34
           external-dns.kubernetes.io/hostname: enshrouded.davidstewen.com
-          external-dns.kubernetes.io/target: towonel.davidstewen.com
-          external-dns.kubernetes.io/cloudflare-proxied: "false"
-          towonel.io/gameport.public-port: "27015"
-          towonel.io/gameport.udp: "true"
-          towonel.io/queryport.public-port: "15637"
-          towonel.io/queryport.udp: "true"
-          towonel.io/tunnel: enable
-          towonel.io/tunnel-ref: network/towonel-main
+          external-dns.kubernetes.io/target: external-utility.davidstewen.com
+          external-dns.kubernetes.io/cloudflare-proxied: "true"
         ports:
           gameport:
             enabled: true
