@@ -10,5 +10,5 @@ replacements:
 resources:
   - ./ocharted.yaml
   - ./reloader.yaml
-  - ./tuppr.yaml
+  #  - ./tuppr.yaml
   - ./utility-cluster-rbac.yaml
