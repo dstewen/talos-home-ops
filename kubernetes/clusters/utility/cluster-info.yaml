@@ -14,3 +14,4 @@ data:
   STORAGE_HR: democratic-csi
   STORAGE_NS: storage
   SUBDOMAIN_SUFFIX: "-utility"
+  IP_DNS_SECONDARY: 192.168.20.195
