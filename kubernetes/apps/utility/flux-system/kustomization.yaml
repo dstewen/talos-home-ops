@@ -11,5 +11,5 @@ resources:
   - ./addons.yaml
   - ./flux-operator.yaml
   - ./headlamp.yaml
-  #  - ./konflate.yaml
+  - ./konflate.yaml
   - ./tofu-controller.yaml
