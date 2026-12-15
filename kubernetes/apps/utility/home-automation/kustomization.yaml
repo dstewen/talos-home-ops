@@ -15,7 +15,7 @@ patches:
 replacements:
   - path: ../../../components/replacements/ks.yaml
 resources:
-  - ./matter-server.yaml
+  #  - ./matter-server.yaml
   - ./mosquitto.yaml
   # - ./rtlamr2mqtt.yaml ##RTL in use for ACARS
   # - ./zigbee.yaml
