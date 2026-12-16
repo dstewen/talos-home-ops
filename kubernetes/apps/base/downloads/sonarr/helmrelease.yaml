@@ -31,7 +31,7 @@ spec:
               SONARR__APP__INSTANCENAME: Sonarr
               SONARR__APP__THEME: dark
               SONARR__AUTH__METHOD: Oidc
-              SONARR__AUTH__OIDCAUTHORITY: https://sso.davidstewen.com/application/o/sonarr/
+              SONARR__AUTH__OIDCAUTHORITY: https://id.davidstewen.com/application/o/sonarr/
               SONARR__AUTH__OIDCSCOPES: "openid profile email"
               SONARR__AUTH__OIDCUSERIDENTIFIER: david@davidstewen.com
               SONARR__AUTH__REQUIRED: Enabled

@@ -34,13 +34,13 @@ spec:
         key: uri
         name: litellm-app
   - name: GENERIC_AUTHORIZATION_ENDPOINT
-    value: https://sso.davidstewen.com/application/o/authorize/
+    value: https://id.davidstewen.com/application/o/authorize/
   - name: GENERIC_SCOPE
     value: openid email profile litellm_role
   - name: GENERIC_TOKEN_ENDPOINT
-    value: https://sso.davidstewen.com/application/o/token/
+    value: https://id.davidstewen.com/application/o/token/
   - name: GENERIC_USERINFO_ENDPOINT
-    value: https://sso.davidstewen.com/application/o/userinfo/
+    value: https://id.davidstewen.com/application/o/userinfo/
   - name: GENERIC_USER_ROLE_ATTRIBUTE
     value: litellm_role
   - name: LITELLM_LOG
@@ -50,7 +50,7 @@ spec:
   - name: PROXY_BASE_URL
     value: https://litellm.davidstewen.com
   - name: PROXY_LOGOUT_URL
-    value: https://sso.davidstewen.com/application/o/litellm/end-session/
+    value: https://id.davidstewen.com/application/o/litellm/end-session/
   - name: REDIS_HOST
     value: litellm-dragonfly
   - name: REDIS_PORT

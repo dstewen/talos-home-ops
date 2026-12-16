@@ -31,7 +31,7 @@ spec:
               RADARR__APP__INSTANCENAME: Radarr
               RADARR__APP__THEME: dark
               RADARR__AUTH__METHOD: Oidc
-              RADARR__AUTH__OIDCAUTHORITY: https://sso.davidstewen.com/application/o/radarr/
+              RADARR__AUTH__OIDCAUTHORITY: https://id.davidstewen.com/application/o/radarr/
               RADARR__AUTH__OIDCSCOPES: "openid profile email"
               RADARR__AUTH__OIDCUSERIDENTIFIER: david@davidstewen.com
               RADARR__AUTH__REQUIRED: Enabled

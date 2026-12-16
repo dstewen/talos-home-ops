@@ -144,7 +144,7 @@ spec:
                 name: openclaw-imageui
             oidc:
               provider:
-                issuer: https://sso.davidstewen.com/application/o/opencode/
+                issuer: https://id.davidstewen.com/application/o/opencode/
               clientIDRef:
                 group: ""
                 kind: Secret
@@ -171,7 +171,7 @@ spec:
                 name: openclaw-codeserver
             oidc:
               provider:
-                issuer: https://sso.davidstewen.com/application/o/opencode/
+                issuer: https://id.davidstewen.com/application/o/opencode/
               clientIDRef:
                 group: ""
                 kind: Secret
