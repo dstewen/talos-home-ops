@@ -1,7 +1,7 @@
 machine:
   certSANs:
     - "127.0.0.1"
-    - "10.200.15.253"
+    - "10.200.15.251"
   features:
     diskQuotaSupport: true
 ---
