@@ -33,7 +33,7 @@ spec:
   modelCache:
     claimName: llmkube-ganyu-cache
   runtime: llamacpp
-  image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:975f38f9d9eebbd53c0c0eeb76f9c1589683ac2bc659173836c79fcd0c5b0f10
+  image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:758a96907834290d4768c2c283c425d6b36d0c919bce526929bb458e3bfe2293
   rolloutPolicy:
     waitForIdle: true
     idleTimeoutSeconds: 86400
