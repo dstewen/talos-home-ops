@@ -13,7 +13,7 @@ resources:
   - ./it-tools.yaml
   #  - ./meshcentral.yaml
   - ./netboot.yaml
-  - ./paperless-scan.yaml
+  #  - ./paperless-scan.yaml
   #  - ./rss-forwarder.yaml
   #  - ./scanservjs.yaml
   #  - ./thelounge.yaml
