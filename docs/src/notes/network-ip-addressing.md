@@ -4,11 +4,13 @@
 
 | Field | Value |
 |-------|-------|
-| **Version** | 1.0 |
+| **Version** | 1.0.1 |
 | **Date** | 2026-12-17 |
 | **Author** | cortanamira-bot |
 | **Scope** | talos-home-ops repository |
 | **Source** | `grep -rn '([0-9]{1,3}\.){3}[0-9]{1,3}'` across all YAML, template, and markdown files |
+
+> **Version 1.0.1 Cleanup typos.** Initial MAC Address additions. Cleanup of typos and some device details
 
 > **Version 1.0 Initial release.** IP addresses extracted from configuration files, templates, and migration
 documentation. Excludes SNMP OIDs, version numbers, internal localhost addresses (127.0.0.1), and reserved ad
@@ -16,37 +18,35 @@ dresses (0.0.0.0, 255.255.255.255).
 
 ---
 
-## 1. Management/Node Network — `10.200.15.0/24`
+## 1. Management/Node Network — `10.200.15.0/24` (HomeLabServersVLAN VLAN15)
 
 This is the primary management network where all Talos nodes, network equipment, and infrastructure devices r
 eside.
 
-| IP Address | Purpose | Source |
-|------------|---------|--------|
-| `10.200.15.1` | Default gateway / router | `talos/topf/{main,utility,test}/all/20-network-links.yaml.tpl` |
-| `10.200.15.31` | **blade1** — utility control-plane node | `talos/topf/utility/topf.yaml` |
-| `10.200.15.32` | **blade2** — utility control-plane node | `talos/topf/utility/topf.yaml` |
-| `10.200.15.33` | **blade3** — utility control-plane node | `talos/topf/utility/topf.yaml` |
-| `10.200.15.34` | **blade4** — test control-plane node | `talos/topf/test/topf.yaml` |
-| `10.200.15.35` | **blade5** — main worker node | `talos/topf/main/topf.yaml` |
-| `10.200.15.36` | **blade6** — main worker node | `talos/topf/main/topf.yaml` |
-| `10.200.15.37` | **blade7** — main worker node | `talos/topf/main/topf.yaml` |
-| `10.200.15.38` | **blade8** — main worker node | `talos/topf/main/topf.yaml` |
-| `10.200.15.51` | **ms1** — main control-plane node | `talos/topf/main/topf.yaml` |
-| `10.200.15.52` | **ms2** — main control-plane node | `talos/topf/main/topf.yaml` |
-| `10.200.15.53` | **ms3** — main control-plane node | `talos/topf/main/topf.yaml` |
-| `10.200.15.61` | **nuc1** — main worker node | `talos/topf/main/topf.yaml` |
-| `10.200.15.62` | **nuc2** — main worker node | `talos/topf/main/topf.yaml` |
-| `10.200.15.71` | **spark1** — main DGX Spark worker | `talos/topf/main/topf.yaml` |
-| `10.200.15.72` | **spark2** — main DGX Spark worker | `talos/topf/main/topf.yaml` |
+| IP Address | Purpose | MAC Address | Source |
+|------------|---------|-------------|--------|
+| `10.200.15.1` | Default gateway / router |  | `talos/topf/{main,utility,test}/all/20-network-links.yaml.tpl` |
+| `10.200.15.31` | **blade1** — utility control-plane node | e4:5f:01:50:27:2d | `talos/topf/utility/topf.yaml` |
+| `10.200.15.32` | **blade2** — utility control-plane node | e4:5f:01:ec:16:54 | `talos/topf/utility/topf.yaml` |
+| `10.200.15.33` | **blade3** — utility control-plane node | e4:5f:01:ec:16:a2 | `talos/topf/utility/topf.yaml` |
+| `10.200.15.34` | **blade4** — test control-plane node | e4:5f:01:ec:16:66 | `talos/topf/test/topf.yaml` |
+| `10.200.15.35` | **blade5** — main worker node | e4:5f:01:ec:16:b4 | `talos/topf/main/topf.yaml` |
+| `10.200.15.36` | **blade6** — main worker node | e4:5f:01:ec:16:a5 | `talos/topf/main/topf.yaml` |
+| `10.200.15.37` | **blade7** — main worker node | e4:5f:01:ec:16:9c | `talos/topf/main/topf.yaml` |
+| `10.200.15.38` | **blade8** — main worker node | e4:5f:01:ec:16:5a | `talos/topf/main/topf.yaml` |
+| `10.200.15.51` | **ms1** — main control-plane node | 58:47:ca:77:cf:36 | `talos/topf/main/topf.yaml` |
+| `10.200.15.52` | **ms2** — main control-plane node | 58:47:ca:78:f1:32 | `talos/topf/main/topf.yaml` |
+| `10.200.15.53` | **ms3** — main control-plane node | 58:47:ca:78:f8:4a | `talos/topf/main/topf.yaml` |
+| `10.200.15.61` | **nuc1** — main worker node | d4:5d:df:1a:27:fe | `talos/topf/main/topf.yaml` |
+| `10.200.15.62` | **nuc2** — main worker node | d4:5d:df:1a:28:c4 | `talos/topf/main/topf.yaml` |
+| `10.200.15.71` | **spark1** — main DGX Spark worker | 4c:bb:47:ec:9d:9e | `talos/topf/main/topf.yaml` |
+| `10.200.15.72` | **spark2** — main DGX Spark worker | 4c:bb:47:ec:9c:99 | `talos/topf/main/topf.yaml` |
 | `10.200.15.228` | Frigate NVR server | `kubernetes/apps/base/home-automation/frigate/` |
 | `10.200.15.229` | Syslog collector / target | `talos/topf/{main,utility,test}/all/72-syslog.yaml.tpl` |
 | `10.200.15.238` | Frigate camera(s) / device | `kubernetes/apps/base/home-automation/frigate/` |
-| `10.200.15.243` | Paperless-ngx scanning device / scanner | `kubernetes/apps/base/self-hosted/paperless-sca
-n/helmrelease.yaml` |
+| `10.200.15.243` | Paperless-ngx scanning device / scanner | `kubernetes/apps/base/self-hosted/paperless-scan/helmrelease.yaml` |
 
-**NOTE:** The subnet range `10.200.15.0` is configured as the node-level network in `30-kubelet.yaml` for eac
-h cluster. This appears to be the /24 mask, not a single host.
+**NOTE:** The subnet range `10.200.15.0` is configured as the node-level network in `30-kubelet.yaml` for each cluster. This appears to be the /24 mask, not a single host.
 
 ---
 
@@ -93,25 +93,22 @@ These are the pod and service CIDRs used by Cilium.
 
 | IP Address | Purpose | Scope | Source |
 |------------|---------|-------|--------|
-| `10.42.0.0/16` | Pod CIDR (Cilium) | All clusters | `talos/topf/{main,utility,test}/all/10-cluster.yaml` +
-`cilium/helmrelease.yaml` |
+| `10.42.0.0/16` | Pod CIDR (Cilium) | All clusters | `talos/topf/{main,utility,test}/all/10-cluster.yaml` + `cilium/helmrelease.yaml` |
 | `10.43.0.0/16` | Service CIDR | All clusters | `talos/topf/{main,utility,test}/all/10-cluster.yaml` |
-| `10.43.0.10` | CoreDNS cluster IP | All clusters | `kubernetes/apps/base/kube-system/coredns/helmrelease.ya
-ml` |
+| `10.43.0.10` | CoreDNS cluster IP | All clusters | `kubernetes/apps/base/kube-system/coredns/helmrelease.yaml` |
 
 ---
 
-## 5. External/DNS Network — `192.168.10.x`
+## 5. Data VLAN Network — `192.168.10.x`
 
-This network appears to be the upstream DNS/management subnet for cloud providers and external services.
+This network is where my gaming workstation resides.
 
 | IP Address | Purpose | Source |
 |------------|---------|--------|
-| `192.168.10.15` | DNS forwarder / PiHole | `kubernetes/apps/base/downloads/bazarr/`, `kubernetes/apps/base/
-storage/garage/` |
-| `192.168.10.81` | Paperless scan host | `kubernetes/apps/base/self-hosted/paperless-scan/helmrelease.yaml`
-|
+| `192.168.10.15` | SynologyNAS | `kubernetes/apps/base/downloads/bazarr/`, `kubernetes/apps/base/storage/garage/` |
+| `192.168.10.81` | Paperless scan host | `kubernetes/apps/base/self-hosted/paperless-scan/helmrelease.yaml` |
 | `192.168.10.86` | Frigate camera(s) | `kubernetes/apps/base/home-automation/frigate/` |
+| `192.168.10.87` | Gaming rig | |
 | `192.168.10.122` | Matter Server / HomeKit bridge | `kubernetes/apps/base/home-automation/matter-server/` |
 | `192.168.10.124` | Scanservjs scanner | `kubernetes/apps/base/self-hosted/scanservjs/` |
 | `192.168.10.195` | DNS forwarder / resolver | `talos/topf/{main,utility,test}/all/21-network.yaml` |
@@ -183,7 +180,7 @@ Scanned from `netshoot` pod in `network` namespace on utility cluster.
 | IP Address | Hostname / Purpose | Confirmed |
 |------------|-------------------|-----------|
 | `192.168.20.1` | Router / gateway | Known |
-| `192.168.20.3` | **Unknown** — not in config | New |
+| `192.168.20.3` | fs.com S3400-48T6SP POE switch | Known |
 | `192.168.20.132` | **Unknown** — not in config | New |
 | `192.168.20.133` | `utility-internal.davidstewen.com` — Envoy Gateway | Confirmed |
 
@@ -192,8 +189,9 @@ Scanned from `netshoot` pod in `network` namespace on utility cluster.
 | IP Address | Hostname / Purpose | Confirmed |
 |------------|-------------------|-----------|
 | `192.168.10.1` | Router / gateway | Known |
-| `192.168.10.3` | **Unknown** — not in config | New |
+| `192.168.10.3` | fs.com S3400-48T6SP POE switch | Known |
 | `192.168.10.15` | DNS forwarder / PiHole | Confirmed |
+| `192.168.10.20` | TPLink T1500G-10MPS POE switch | Known |
 | `192.168.10.21` | **Unknown** — not in config | New |
 | `192.168.10.22` | **Unknown** — not in config | New |
 | `192.168.10.23` | Syslog forwarder target | Confirmed |
@@ -215,7 +213,7 @@ Scanned from `netshoot` pod in `network` namespace on utility cluster.
 | IP Address | Hostname / Purpose | Confirmed |
 |------------|-------------------|-----------|
 | `10.200.15.1` | Gateway | Confirmed |
-| `10.200.15.3` | **Unknown** — not in config | New |
+| `10.200.15.3` | fs.com S3400-48T6SP POE switch | Known |
 | `10.200.15.27` | `internal.davidstewen.com` — Envoy Gateway | New |
 | `10.200.15.28` | `external.davidstewen.com` — Envoy Gateway | New |
 | `10.200.15.31` | **blade1** — utility CP | Confirmed |
@@ -234,7 +232,7 @@ Scanned from `netshoot` pod in `network` namespace on utility cluster.
 | `10.200.15.71` | **spark1** — main worker | Confirmed |
 | `10.200.15.72` | **spark2** — main worker | Confirmed |
 | `10.200.15.251` | **Utility VIP** (API server) | Confirmed |
-| `10.200.15.254` | **Main VIP** (API server) | Confirmed |
+| `10.200.15.254` | **Main VIP - talos-mixed ** (API server) | Confirmed |
 
 > **Note:** `10.200.15.252` (test VIP) and `10.200.15.253` are **not** responding. Confirms: test VIP is `252
 ` but test cluster (blade4) may not be online/active. No `253` exists — it was the old incorrect utility VIP
