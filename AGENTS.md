@@ -12,9 +12,7 @@ home-ops/
 ├── .github/             # GitHub Actions workflows & evidence providers
 ├── .renovate/           # Local Renovate config presets
 ├── .taskfiles/          # Task (taskfile.dev) operational commands
-├── ansible/             # Ansible for the Columbina VPS
 ├── bootstrap/           # Bootstrap templates (helmfile, minijinja)
-├── docker/              # Compose apps on the Columbina VPS (towonel, gatus, ...)
 ├── docs/                # Markdown docs (mdBook-style SUMMARY.md)
 ├── hack/                # Operational scripts (see hack/README.md)
 ├── kubernetes/          # Kubernetes configurations (Flux-managed)
