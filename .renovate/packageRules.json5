@@ -8,5 +8,10 @@
       ignoreUnstable: false,
       versioning: "regex:^(?<major>\\d{4})\\.(?<minor>\\d{1,2})\\.(?<patch>\\d{1,2})-(?<prerelease>[0-9a-f]+)$",
     },
+    {
+      description: "Release notes for unifi-mcp",
+      matchPackageNames: ["https://ghcr.io/sirkirby/unifi-network-mcp"],
+      sourceUrl: "https://github.com/sirkirby/unifi-mcp",
+    },
   ],
 }
