@@ -23,5 +23,10 @@
       matchPackageNames: ["ghcr.io/sirkirby/unifi-network-mcp"],
       sourceUrl: "https://github.com/sirkirby/unifi-mcp",
     },
+    {
+      description: "Release notes for requarks wiki",
+      matchPackageNames: ["ghcr.io/requarks/wiki"],
+      sourceUrl: "https://github.com/requarks/wiki",
+    },
   ],
 }
