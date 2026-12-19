@@ -15,7 +15,7 @@
     },
     {
       description: "Release notes for unifi-mcp",
-      matchPackageNames: ["https://ghcr.io/sirkirby/unifi-network-mcp"],
+      matchPackageNames: ["ghcr.io/sirkirby/unifi-network-mcp"],
       sourceUrl: "https://github.com/sirkirby/unifi-mcp",
     },
   ],
