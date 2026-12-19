@@ -2,6 +2,11 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   packageRules: [
     {
+      description: "Release notes for ceph-csi-drivers via charts-mirror",
+      matchPackageNames: ["ghcr.io/home-operations/charts-mirror/ceph-csi-drivers"],
+      sourceUrl: "https://github.com/ceph/ceph-csi-operator",
+    },
+    {
       description: ["Custom regex versioning for SearXNG CalVer SHA tags"],
       matchDatasources: ["docker"],
       matchPackageNames: ["ghcr.io/searxng/searxng"],
