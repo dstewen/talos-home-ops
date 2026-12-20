@@ -21,11 +21,29 @@
 
 - [Network Design](../networking/index.md)
 
+# Compute
+
+---
+
+- [Node Specifications](../compute/index.md)
+
+# Storage
+
+---
+
+- [Storage Architecture](../storage/index.md)
+
 # Access & Authentication
 
 ---
 
 - [Auth & Authorization](../guides/access.md)
+
+# Sites
+
+---
+
+- [Fairy Site](../sites/fairy/index.md)
 
 # Runbooks
 
