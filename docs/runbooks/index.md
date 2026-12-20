@@ -4,57 +4,134 @@ description: Repeatable operational procedures for cluster maintenance and recov
 
 # Runbooks
 
-Operational procedures performed regularly or during incidents.
+Operational procedures performed regularly or during incidents. All commands use
+the `justfile` recipes (not Taskfile).
 
 ## Cluster Bootstrap
 
 Bootstrapping a new Talos cluster end-to-end:
 
 ```bash
-# Bootstrap a cluster (main, utility, or test)
-task bootstrap:cluster CLUSTER=<cluster>
+just bootstrap <cluster>
 ```
 
-This runs the full sequence from `.taskfiles/bootstrap/Taskfile.yaml`:
+This runs the full sequence in `justfile`:
 
-1. Apply Talos machine configs and bootstrap etcd
-2. Fetch kubeconfig
-3. Apply namespaces, secrets, and CRDs
-4. Deploy core apps (Cilium, CoreDNS, cert-manager, external-secrets)
-5. Flux takes over from the `FluxInstance`
+### Step 1: Apply Talos config
+
+```bash
+just nodes <cluster>
+```
+
+- Renders machine configs from `talos/topf/<cluster>/topf.yaml` via `topf`
+- Applies rendered configs to each node via `talosctl apply-config`
+- Skips nodes that already have a Talos config (no-op)
+
+### Step 2: Bootstrap Kubernetes
+
+```bash
+just k8s <cluster>
+```
+
+- Runs `talosctl bootstrap` on a controller node
+- Retries until "AlreadyExists" (idempotent)
+
+### Step 3: Fetch kubeconfig
+
+```bash
+just kubeconfig <cluster>
+```
+
+- Fetches kubeconfig from a controller node
+- Outputs to `kubernetes/clusters/<cluster>/kubeconfig`
+- Uses `--force-context-name <cluster>` for context naming
+
+### Step 4: Apply base manifests
+
+```bash
+just base <cluster>
+```
+
+- Waits for nodes to register
+- Applies namespaces, secrets (rendered with `minijinja-cli` + `op inject`), and CRDs
+- Deployes the `FluxInstance` to take over GitOps
+
+### Step 5: Sync apps
+
+```bash
+just apps <cluster>
+```
+
+- Runs `helmfile` to sync base apps and all application manifests
+- Uses `kubernetes/clusters/<cluster>/helmfile.yaml` as the source of truth
 
 ## Cluster Operations
 
 ### Talos Operations
 
-| Task | Description |
-|------|-------------|
-| `task talos:apply-node CLUSTER=<cluster> NODE=<node>` | Apply Talos config to a node |
-| `task talos:upgrade-k8s CLUSTER=<cluster> VERSION=<ver>` | Upgrade Kubernetes |
-| `task talos:upgrade-talos CLUSTER=<cluster> VERSION=<ver>` | Upgrade Talos |
+| Command | Description |
+|---------|-------------|
+| `just nodes <cluster>` | Apply Talos config to all nodes in a cluster |
+| `just talos:upgrade <cluster> <version>` | Upgrade Talos version |
+| `just k8s:upgrade <cluster> <version>` | Upgrade Kubernetes version |
 
 ### Flux Operations
 
-| Task | Description |
-|------|-------------|
-| `task kubernetes:reconcile CLUSTER=<cluster>` | Force Flux reconciliation |
-| `task kubernetes:hr-restart CLUSTER=<cluster>` | Restart failed HelmReleases |
+| Command | Description |
+|---------|---------|
+| `just flux:reconcile <cluster>` | Force Flux reconciliation for a cluster |
+| `just hr:restart <cluster>` | Restart failed HelmReleases |
 
 ### Secret Operations
 
-| Task | Description |
-|------|-------------|
-| `task op:push` | Sync kubeconfig/talosconfig with 1Password |
-| `task op:pull` | Pull secrets from 1Password |
+| Command | Description |
+|---------|---------|
+| `just op:push` | Sync kubeconfig/talosconfig with 1Password |
+| `just op:pull` | Pull secrets from 1Password |
 
 ## Validation
 
 Always validate locally before pushing:
 
 ```bash
-# Test all Kustomizations and HelmReleases
-flate test all --path ./kubernetes/clusters/<cluster>
+# Test all Kustomizations and HelmReleases for a cluster
+just test all --path ./kubernetes/clusters/<cluster>
 
 # Diff changes against main
-flate diff all --path ./kubernetes/clusters/<cluster> --base origin/main
+just diff all --path ./kubernetes/clusters/<cluster> --base origin/main
 ```
+
+## Troubleshooting
+
+| Problem | Check |
+|---------|-------|
+| App not deployed | `flux get kustomizations -n <namespace>` |
+| Pod stuck | `kubectl describe pod <pod> -n <namespace>` |
+| HelmRelease failed | `kubectl describe helmrelease <release> -n <namespace>` |
+| Networking issues | `cilium status`, `cilium endpoint list` |
+| DNS resolution | `nslookup <service> <namespace>.svc.cluster.local` |
+| Talos config mismatch | `talosctl --nodes <ip> get machineconfig` |
+
+## Upgrade Checklist
+
+When upgrading Talos or Kubernetes:
+
+1. Check upstream docs for breaking changes
+2. Test on the test cluster first
+3. Upgrade utility next (lowest risk)
+4. Upgrade main cluster last (production workloads)
+5. Verify all pods are running
+6. Check Flux reconciliation status
+
+## Backup Recovery
+
+### PVC backup verification
+
+```bash
+kubectl -n <namespace> get replicationsource <app> \
+  -o jsonpath='{.status.lastSyncTime} {.status.latestMoverStatus.result}{"\n"}'
+```
+
+### Restore from backup
+
+See [Fairy Backups](../storage/index.md) for the full restore runbook (VolSync rsync-tls + ZFS).

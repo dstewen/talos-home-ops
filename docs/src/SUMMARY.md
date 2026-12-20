@@ -21,6 +21,12 @@
 
 - [Network Design](../networking/index.md)
 
+# Access & Authentication
+
+---
+
+- [Auth & Authorization](../guides/access.md)
+
 # Runbooks
 
 ---
