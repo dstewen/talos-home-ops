@@ -2,7 +2,7 @@
 clusterName: utility
 clusterEndpoint: https://10.200.15.251:6443
 
-talosVersion: v1.14.8
+talosVersion: v1.14.9
 kubernetesVersion: v1.37.2
 secretsProvider: '/home/dstewen/git/talos-home-ops/.justfiles/talos/secrets-provider'
 
