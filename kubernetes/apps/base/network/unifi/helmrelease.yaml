@@ -61,7 +61,7 @@ spec:
               tag: v10.0.162@sha256:896c0ab82d33300694dae82982fd7094497afcbea0be92cadc1e94bfead731d3
               pullPolicy: IfNotPresent
             env:
-              TZ: $${TIMEZONE}
+              TZ: Australia/Melbourne
               RUNAS_UID0: "false"
               UNIFI_UID: "999"
               UNIFI_GID: "999"
@@ -94,7 +94,7 @@ spec:
         type: LoadBalancer
         externalTrafficPolicy: Cluster
         annotations:
-          external-dns.kubernetes.io/hostname: "unifitalos.${SECRET_DOMAIN}"
+          external-dns.kubernetes.io/hostname: "unifitalos.davidstewen.com"
           lbipam.cilium.io/ips: "10.200.15.227"
         ports:
           http:
@@ -136,7 +136,7 @@ spec:
         #          gethomepage.dev/description: "Unifi Controller Talos"
         #          gethomepage.dev/widget.type: unifi
         #          gethomepage.dev/widget.url: http://unifitalos:8080
-        hostnames: ["unifitalos.${SECRET_DOMAIN}"]
+        hostnames: ["unifitalos.davidstewen.com"]
         parentRefs:
           - name: envoy-internal
             namespace: network
