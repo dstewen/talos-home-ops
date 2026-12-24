@@ -27,9 +27,9 @@ spec:
       APP_GID: "999"
       VOLSYNC_CLAIM: unifi-config
       VOLSYNC_CAPACITY: 10Gi
-    substituteFrom:
-      - name: cluster-secrets
-        kind: Secret
+  #    substituteFrom:
+  #      - name: cluster-secrets
+  #        kind: Secret
   prune: true
   sourceRef:
     kind: GitRepository
