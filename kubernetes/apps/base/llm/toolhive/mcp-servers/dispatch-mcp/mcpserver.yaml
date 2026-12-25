@@ -5,7 +5,7 @@ kind: MCPServer
 metadata:
   name: dispatch-mcp
 spec:
-  image: ghcr.io/misospace/dispatch-mcp:0.5.79@sha256:ca0d9d92c430651ddbeeb34266265b9329e8d9b2261491c680b8cbf9e20ae4f0
+  image: ghcr.io/misospace/dispatch-mcp:0.5.80@sha256:8eaf8ba6d4e61e4113ec6e5659af342820953acf21b0ba821f648ba3abe15c36
   transport: stdio
   proxyMode: streamable-http
   proxyPort: 8080
