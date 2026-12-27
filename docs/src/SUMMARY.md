@@ -55,10 +55,10 @@
 
 ---
 
-- [Bootstrap](../guides/index.md)
-- [Adding an Application](../guides/index.md)
-- [Updating Applications](../guides/index.md)
-- [Troubleshooting](../guides/index.md)
+- [Overview](../guides/index.md)
+- [Adding an Application](../guides/adding-an-application.md)
+- [Updating Applications](../guides/updating-applications.md)
+- [Troubleshooting](../guides/troubleshooting.md)
 
 # Basement Notes
 
