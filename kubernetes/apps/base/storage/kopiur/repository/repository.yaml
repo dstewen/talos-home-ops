@@ -12,8 +12,8 @@ spec:
       path: /repository
       volume:
         nfs:
-          path: /mnt/daena/kubernetes/volsync
-          server: voyager.internal
+          path: /volume2/piNFS01/kopia-backups
+          server: 192.168.10.15
   catalog:
     fallbackNamespace: storage
     periodicRefresh: true
@@ -42,7 +42,7 @@ spec:
       quick:
         cron: "0 * * * *"
         jitter: 10m
-      timezone: America/Edmonton
+      timezone: Australia/Melbourne
     takeoverPolicy: Force
   mode: ReadWrite
   moverDefaults:
