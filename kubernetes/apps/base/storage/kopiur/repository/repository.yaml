@@ -21,7 +21,7 @@ spec:
     retain:
       perIdentity: 50
   create:
-    enabled: false
+    enabled: true
   credentialProjection:
     allowed: true
   encryption:
