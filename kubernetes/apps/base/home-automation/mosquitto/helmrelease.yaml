@@ -31,7 +31,8 @@ spec:
             persistence_location /config/
     controllers:
       mosquitto:
-        type: statefulset
+        type: deployment
+        replicas: 1
         annotations:
           reloader.stakater.com/auto: "true"
         containers:
@@ -50,11 +51,6 @@ spec:
                 cpu: 10m
               limits:
                 memory: 100Mi
-        statefulset:
-          volumeClaimTemplates:
-            - name: config
-              accessMode: ReadWriteOnce
-              size: 5Gi
     persistence:
       config-file:
         type: configMap
@@ -62,8 +58,12 @@ spec:
         advancedMounts:
           mosquitto:
             app:
-              - path: /mosquitto/config/mosquitto.conf
+              - path: /config/mosquitto.conf
                 subPath: mosquitto.conf
+      data:
+        enabled: true
+        existingClaim: mosquitto
+        mountPath: /config
     service:
       app:
         type: LoadBalancer
