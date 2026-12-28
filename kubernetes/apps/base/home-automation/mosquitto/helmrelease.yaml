@@ -63,7 +63,8 @@ spec:
       data:
         enabled: true
         existingClaim: mosquitto
-        mountPath: /config
+        globalMounts:
+          - path: /config
     service:
       app:
         type: LoadBalancer
