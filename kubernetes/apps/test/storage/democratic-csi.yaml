@@ -9,7 +9,7 @@ spec:
   path: ./kubernetes/apps/base/storage/democratic-csi
   postBuild:
     substitute:
-      STORAGE_PATH: /var/mnt/local-hostpath
+      STORAGE_PATH: /var/mnt/local-hostpath-100gb
   wait: false
   prune: true
   sourceRef:
