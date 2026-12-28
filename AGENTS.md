@@ -2,6 +2,18 @@
 
 This is a **Home Kubernetes cluster monorepo** managed with GitOps (Flux, Renovate, GitHub Actions).
 
+## Hard Rules
+
+### ALWAYS SPELL "KOPIUR" CORRECTLY
+
+- **The backup tool is called "kopiur" — not "kopir", "kopira", "kopia", or any variation.**
+- The name is spelled: k-o-p-i-u-r (like "copy" + "ur")
+- This applies to EVERYTHING: code, documentation, commands, commit messages, PR descriptions, chat responses.
+- If you misspell it once, do NOT repeat it — catch it on the second reference and correct it immediately.
+- **This rule was created after repeated failures on 2026-12-28.** The user explicitly corrected this multiple times.
+- **Never abbreviate or approximate the spelling.** If you're unsure, spell it out loud first: "kopiur" — not "kopir".
+- **Check commands before suggesting them:** `kubectl kopiur status` (not `kubectl kopir status`), `snapshotpolicy.kopiur.home-operations.com`, etc.
+
 ## Repository Structure
 
 ```
