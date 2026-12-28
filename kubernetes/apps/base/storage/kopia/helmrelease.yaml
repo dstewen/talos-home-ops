@@ -85,8 +85,8 @@ spec:
             readOnly: true
       repository:
         type: nfs
-        server: voyager.internal
-        path: /mnt/daena/kubernetes/volsync
+        server: 192.168.10.15
+        path: /volume2/piNFS01/kopia-backups
         globalMounts:
           - path: /repository
       tmpfs:
