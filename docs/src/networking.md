@@ -14,7 +14,7 @@ network connectivity.
 ## Architecture
 
 ```
-Internet → Cloudflare → Columbina (OVH VPS, Towonel edge) → Towonel tunnel → envoy-external Gateway (LB IP)
+Internet → Cloudflare → Router port forwarding → envoy-external Gateway (LB IP)
 LAN      → Router/Gateway                              → envoy-internal  Gateway (LB IP)
 
 Both Gateways share the same GatewayClass (`envoy`) and TLS cert,
@@ -23,7 +23,7 @@ HTTPRoutes. Neither flows into the other — they are parallel.
 
 Traffic flows:
 
-  Internet ──► Cloudflare ──► Columbina (Towonel edge)
+  Internet ──► Cloudflare ──► Router (port forwarding to LB IP)
                                        │
                                        ▼
                               ┌─────────────────┐
