@@ -64,22 +64,13 @@ Each cluster has a Layer2 VIP for the Kubernetes API endpoint, configured in
 These are the only IPs that must be configured before bootstrap — if they're wrong,
 the API server won't bind and nodes will be unreachable.
 
-## Routing & BGP
+## LoadBalancer IPs
 
-Cilium uses BGP to advertise Kubernetes Service IPs to the upstream router.
-
-- **main and utility**: BGP peering with the UniFi UDM-SE
-- **test**: L2 LoadBalancer IP announcements (no BGP)
-
-Service IPs are advertised as routes, not as host routes. Pod IPs are reachable
-via Cilium's native routing.
-
-### LoadBalancer IPs
+Cilium's `lbipam` controller assigns LoadBalancer IPs via annotations.
 
 | Cluster | Pool | Protocol |
 |---------|------|----------|
-| main, utility | BGP-announced | Cilium bgppeering |
-| test | `192.168.20.0/24` | L2 announcement |
+| All clusters | Cilium lbipam | Managed IPs (no BGP)
 
 ## DNS
 
@@ -89,10 +80,9 @@ via Cilium's native routing.
 |---------|---------|
 | CoreDNS | Cluster-internal DNS (in every cluster) |
 | external-dns (cloudflare-dns) | Syncs HTTPRoutes → Cloudflare (public DNS) |
-| external-dns (unifi-dns) | Syncs HTTPRoutes → UniFi UDM-SE (LAN DNS) |
 
 External-dns creates DNS records for every HTTPRoute that specifies `parentRefs`
-with the corresponding gateway. Internal routes are published to the UniFi gateway;
+with the corresponding gateway. Routes are published to Cloudflare for public access.
 external routes are published to Cloudflare.
 
 ### Pod DNS

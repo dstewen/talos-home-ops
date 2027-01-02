@@ -57,7 +57,7 @@ Kubernetes Resources (Deployment, Service, etc.)
 
 - **cilium** provides eBPF-based CNI networking
 - Replaces kube-proxy for service load balancing
-- LoadBalancer IPs: BGP peering with the UniFi UDM-SE on main and utility; L2 announcements on test
+- LoadBalancer IPs: managed by Cilium lbipam on all clusters (no BGP)
 - **multus** adds secondary pod networks on main and utility
 - Hubble for observability
 
@@ -65,15 +65,15 @@ Kubernetes Resources (Deployment, Service, etc.)
 
 ```
 Internet → Cloudflare → Columbina (OVH VPS, Towonel edge) → Towonel tunnel → envoy-external Gateway
-LAN      → UDM-SE DNS → envoy-internal / envoy-external Gateway
+LAN      → Router/Gateway → envoy-internal / envoy-external Gateway
 
 cloudflare-dns (external-dns): envoy-external HTTPRoutes + DNSEndpoints → Cloudflare
-unifi-dns (external-dns):      HTTPRoutes + Services                   → UniFi UDM-SE
 ```
 
 - **Envoy Gateway** implements the Gateway API for L7 ingress via the `envoy-internal` and `envoy-external` Gateways; there are no `Ingress` objects
 - Apps attach an `HTTPRoute` to `envoy-internal` (private) or `envoy-external` (public)
 - **towonel-operator** creates the cluster's Towonel tunnel and routes `envoy-external` traffic through it
+- **unifi-dns** external-dns webhook is deployed (`kubernetes/apps/base/network/unifi-dns/`) but not used for DNS; the UniFi Network Controller at `192.168.10.22:8443` runs on a Raspberry Pi 4 via the Home Assistant addon and manages Wi-Fi/network configuration only
 
 ### Secrets Management
 
@@ -125,10 +125,18 @@ unifi-dns (external-dns):      HTTPRoutes + Services                   → UniFi
     │   Main    │   │  Utility  │   │   Test    │
     │  Cluster  │   │  Cluster  │   │  Cluster  │
     └─────┬─────┘   └─────┬─────┘   └─────┬─────┘
-          │ Cilium BGP    │ Cilium BGP    │ Cilium L2
+          │ Cilium lbipam │ Cilium lbipam │ Cilium lbipam
     ┌─────▼───────────────▼───────────────▼─────┐
-    │     UniFi UDM-SE (Router/DHCP/DNS)        │
-    └───────────────────────────────────────────┘
+    │     Router/Gateway (192.168.10.1, .20.1, .15.1)        │
+    └──────────────────────────────────────────────────────┘
+
+**Network devices:**
+| Device | IP | Purpose |
+|--------|-----|---------|
+| Router/Gateway | 192.168.10.1, 192.168.20.1, 10.200.15.1 | Default gateway for all subnets |
+| Pi-hole (DNS) | 192.168.10.195 | Internal DNS, ad blocking |
+| UniFi Controller | 192.168.10.22:8443 | Network controller (HA addon on Pi 4) — Wi-Fi management only, not DNS |
+| Voyager NAS | 192.168.10.15 | NFS share for backups
 ```
 
 ---

@@ -126,7 +126,7 @@ Services are exposed through two Envoy Gateways:
 
 | Gateway | Exposure | DNS target | Use case |
 |---------|----------|------------|----------|
-| `envoy-internal` | LAN only (via UDM-SE) | `internal.davidstewen.com` | Admin tools, LAN services |
+| `envoy-internal` | LAN only (via Router/Gateway) | `internal.davidstewen.com` | Admin tools, LAN services |
 | `envoy-external` | Via Towonel tunnel → OVH VPS | `external.davidstewen.com` | Public services |
 
 HTTPRoutes are defined in `kubernetes/apps/base/` and shared across clusters.
