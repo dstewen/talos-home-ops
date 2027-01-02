@@ -73,7 +73,8 @@ cloudflare-dns (external-dns): envoy-external HTTPRoutes + DNSEndpoints → Clou
 - **Envoy Gateway** implements the Gateway API for L7 ingress via the `envoy-internal` and `envoy-external` Gateways; there are no `Ingress` objects
 - Apps attach an `HTTPRoute` to `envoy-internal` (private) or `envoy-external` (public)
 - **towonel-operator** creates the cluster's Towonel tunnel and routes `envoy-external` traffic through it
-- **unifi-dns** external-dns webhook is deployed (`kubernetes/apps/base/network/unifi-dns/`) but not used for DNS; the UniFi Network Controller at `192.168.10.22:8443` runs on a Raspberry Pi 4 via the Home Assistant addon and manages Wi-Fi/network configuration only
+- **unifi-dns** external-dns webhook is deployed (`kubernetes/apps/base/network/unifi-dns/`) but not used for DNS
+- **UniFi Network Controller** — HelmRelease at `kubernetes/apps/base/network/unifi/` with Flux Kustomization at `utility/network/unifi.yaml`, both currently commented out. The current controller runs as a Home Assistant addon on a Raspberry Pi 4 at `192.168.10.22:8443` (Wi-Fi/network management only). Planned migration to in-cluster deployment on the utility cluster.
 
 ### Secrets Management
 
