@@ -57,7 +57,8 @@ Kubernetes Resources (Deployment, Service, etc.)
 
 - **cilium** provides eBPF-based CNI networking
 - Replaces kube-proxy for service load balancing
-- LoadBalancer IPs: managed by Cilium lbipam on all clusters (no BGP)
+- LoadBalancer IPs: Cilium lbipam on all clusters (192.168.20.0/24)
+- BGP peering on main (ASN 64514 ↔ 64513, peer 192.168.1.1) and utility (ASN 65002 ↔ 65000, peer 10.200.15.1); L2 announcements on test
 - **multus** adds secondary pod networks on main and utility
 - Hubble for observability
 

@@ -1,82 +1,79 @@
 ---
-description: Network architecture — Cilium CNI, Envoy Gateway (dual gateways), external-dns, cert-manager, and DNS resolution
+description: Network architecture — Cilium CNI with BGP/L2, Envoy Gateway (dual gateways), external-dns, cert-manager, and DNS resolution
 ---
 
 # Networking
 
-The networking stack provides L2/L3 connectivity (Cilium), L7 routing
-(Envoy Gateway with dual gateways), external DNS resolution (Cloudflare
-+ external-dns), and TLS termination (ECDSA cert-manager). Each layer
-is independent and can fail without cascading to the others — with one
-exception: Cilium is the CNI, and if it fails, all pods lose network
-connectivity.
+The networking stack provides L2/L3 connectivity (Cilium with BGP or L2),
+L7 routing (Envoy Gateway with two parallel Gateways), external DNS resolution
+(Cloudflare + external-dns), and TLS termination (ECDSA cert-manager).
+Each layer is independent and can fail without cascading to the others —
+with one exception: Cilium is the CNI, and if it fails, all pods lose
+network connectivity.
 
 ## Architecture
 
 ```
-                    ┌─────────────────┐
-                    │   Cloudflare     │
-                    │   (external DNS) │
-                    └───────┬─────────┘
-                            │ *.davidstewen.com
-                            │
-              ┌─────────────▼──────────────┐
-              │  Envoy Gateway (external)  │
-              │  LB IP: 192.168.20.32      │
-              │  TLS: davidstewen-com-tls  │
-              │  HTTPRoute → <namespace>/  │
-              └─────────────┬──────────────┘
-                            │
-              ┌─────────────▼──────────────┐
-              │  Envoy Gateway (internal)  │
-              │  LB IP: 192.168.20.31      │
-              │  TLS: davidstewen-com-tls  │
-              │  (same gateway class)      │
-              └─────────────┬──────────────┘
-                            │
-              ┌─────────────▼──────────────┐
-              │  Cilium (eBPF CNI)         │
-              │  - Pod networking           │
-              │  - NetworkPolicies          │
-              │  - LoadBalancer (lbipam)    │
-              └─────────────┬──────────────┘
-                            │
-              ┌─────────────▼──────────────┐
-              │  Pi-hole (192.168.10.195)   │
-              │  (internal DNS resolution)  │
-              └────────────────────────────┘
+Internet → Cloudflare → Columbina (OVH VPS, Towonel edge) → Towonel tunnel → envoy-external Gateway (LB IP)
+LAN      → Router/Gateway                              → envoy-internal  Gateway (LB IP)
+
+Both Gateways share the same GatewayClass (`envoy`) and TLS cert,
+but serve different traffic domains and are attached to different
+HTTPRoutes. Neither flows into the other — they are parallel.
+
+Traffic flows:
+
+  Internet ──► Cloudflare ──► Columbina (Towonel edge)
+                                       │
+                                       ▼
+                              ┌─────────────────┐
+                              │ envoy-external  │  ← LB IP (see table below)
+                              │  HTTPRoute → svc│  ← external-facing routes
+                              └────────┬────────┘
+                                       │
+                              ┌────────┴────────┐
+                              │   Cilium (eBPF) │
+                              │   BGP / L2      │
+                              └────────┬────────┘
+                                       │
+                              ┌────────┴────────┐
+                              │ envoy-internal  │  ← LB IP (see table below)
+                              │  HTTPRoute → svc│  ← LAN-only routes
+                              └────────┬────────┘
+                                       │
+                              ┌────────┴────────┐
+                              │  Pod Network    │
+                              └─────────────────┘
 ```
 
 ## Envoy Gateway (Dual Gateways)
 
 Envoy Gateway provides L7 routing via two Gateway resources sharing the
-same GatewayClass (`envoy`):
+same GatewayClass (`envoy`). They are **parallel**, not sequential —
+neither flows into the other.
 
 1. **`envoy-external`** — Public-facing, gets LB IP via `lbipam.cilium.io/ips`
-2. **`envoy-internal`** — Internal-only, same LB IP mechanism but different IP
+2. **`envoy-internal`** — Internal-only (LAN), same LB IP mechanism but different IP
 
-Both gateways listen on ports 80 (HTTP) and 443 (HTTPS) and use the same
-TLS certificate (`davidstewen-com-tls`).
+Apps attach an `HTTPRoute` to `envoy-external` for public services,
+to `envoy-internal` for LAN-only services, or to both via a single
+`HTTPRoute` with `parentRefs` pointing to both gateways.
 
 ### Gateway Configuration
 
-**Main cluster:**
-| Gateway | LB IP | External Domain | Internal Domain |
-|---------|-------|-----------------|-----------------|
-| envoy-external | 192.168.20.32 | external.davidstewen.com | internal.davidstewen.com |
-| envoy-internal | 192.168.20.31 | (same as external) | (same as internal) |
+| Cluster | Gateway | LB IP | External Domain | Internal Domain |
+|---------|---------|-------|-----------------|-----------------|
+| main | envoy-external | 192.168.20.32 | external.davidstewen.com | internal.davidstewen.com |
+| main | envoy-internal | 192.168.20.31 | — | internal.davidstewen.com |
+| utility | envoy-external | 192.168.20.132 | utility-external.davidstewen.com | utility-internal.davidstewen.com |
+| utility | envoy-internal | 192.168.20.131 | — | utility-internal.davidstewen.com |
+| test | envoy-external | 192.168.20.232 | test-external.davidstewen.com | test-internal.davidstewen.com |
+| test | envoy-internal | 192.168.20.231 | — | test-internal.davidstewen.com |
 
-**Utility cluster:**
-| Gateway | LB IP | External Domain | Internal Domain |
-|---------|-------|-----------------|-----------------|
-| envoy-external | 192.168.20.132 | utility-external.davidstewen.com | utility-internal.davidstewen.com |
-| envoy-internal | 192.168.20.131 | (same as external) | (same as internal) |
-
-**Test cluster:**
-| Gateway | LB IP | External Domain | Internal Domain |
-|---------|-------|-----------------|-----------------|
-| envoy-external | 192.168.20.232 | test-external.davidstewen.com | test-internal.davidstewen.com |
-| envoy-internal | 192.168.20.231 | (same as external) | (same as internal) |
+Both gateways listen on ports 80 (HTTP) and 443 (HTTPS) and use the same
+TLS certificate (`davidstewen-com-tls`). The external gateway has the
+annotation `external-dns.kubernetes.io/target` set so external-dns writes
+Cloudflare records; the internal gateway does not.
 
 ### TLS Certificate
 
@@ -96,12 +93,12 @@ TLS certificate (`davidstewen-com-tls`).
 
 ### Envoy Proxy Settings
 
-**BackendTrafficPolicy:**
+**BackendTrafficPolicy** (applies to both gateways):
 - Compression: Brotli, Gzip, Zstd
 - TCP keepalive: 60s idle, 10s interval, 3 probes
 - HTTP timeout: connection idle 4s, request timeout 0s (no limit), stream idle 1h
 
-**ClientTrafficPolicy:**
+**ClientTrafficPolicy** (applies to both gateways):
 - Client IP detection: `X-Forwarded-For` trusted CIDR `10.42.0.0/16`
 - HTTP/2: `onInvalidMessage: TerminateStream`
 - TLS min version: 1.2, ALPN: h2, http/1.1
@@ -111,18 +108,21 @@ TLS certificate (`davidstewen-com-tls`).
 ### HTTP to HTTPS Redirect
 
 An `HTTPRoute` named `https-redirect` is attached to both gateways' HTTP
-listeners, performing 301 redirects from HTTP to HTTPS with no external-dns
-(`external-dns.kubernetes.io/controller: none` annotation).
+listeners, performing 301 redirects from HTTP to HTTPS. It has the
+annotation `external-dns.kubernetes.io/controller: none` so no DNS
+records are created.
 
 ## Cilium (eBPF CNI)
 
 Cilium is the container network interface (CNI) for all three clusters.
 It provides:
 
-- Pod-to-pod networking via eBPF (no kube-proxy needed)
-- Network policies via CiliumNetworkPolicy CRDs (L3/L4 + L7)
+- Pod-to-pod networking via eBPF (no kube-proxy needed, `kubeProxyReplacement: true`)
+- Network policies via CiliumNetworkPolicy CRDs (L3/L4)
 - LoadBalancer service exposure via `lbipam.cilium.io/ips` annotations
+- BGP peering (main, utility) or L2 announcements (test)
 - Hubble observability (network traffic flow monitoring)
+- Auto-direct node routes (`autoDirectNodeRoutes: true`)
 
 ### Why Cilium
 
@@ -132,13 +132,30 @@ Cilium was chosen over Calico/Flannel for three reasons:
    kube-proxy CPU overhead. At this cluster's scale (~400 pods),
    the performance difference is modest, but eBPF is future-proof.
 
-2. **L7 NetworkPolicies.** Cilium supports HTTP/L7 policies that can
-   restrict traffic by method, path, and header. This is valuable
-   for security-sensitive workloads (APIs, authentication services).
-
-3. **Gateway API integration.** Cilium natively supports Kubernetes
+2. **Gateway API integration.** Cilium natively supports Kubernetes
    Gateway API, which Envoy Gateway also uses. This reduces the
    complexity of the networking stack.
+
+3. **Built-in BGP/L2.** Cilium handles LoadBalancer IP advertisement
+   natively via BGP or L2 announcements — no separate BIRD or
+   metallb needed.
+
+### BGP Configuration
+
+Main and utility clusters peer with the upstream router via Cilium BGP:
+
+| Cluster | Local ASN | Peer ASN | Peer Address | Peer Subnet |
+|---------|-----------|----------|--------------|-------------|
+| main | 64514 | 64513 | 192.168.1.1 | 192.168.10.0/24 |
+| utility | 65002 | 65000 | 10.200.15.1 | 10.200.15.0/24 |
+
+**Test cluster** uses L2 announcements instead of BGP (single node,
+no BGP router available). It has a `CiliumL2AnnouncementPolicy` on
+interface `bond0`.
+
+**LoadBalancer IP Pool** — all three clusters share the same pool:
+`CiliumLoadBalancerIPPool` at `192.168.20.0/24`. The pool is configured
+per-cluster at `kubernetes/apps/<cluster>/kube-system/cilium/networking.yaml`.
 
 ### MTU Configuration
 
@@ -156,19 +173,30 @@ NetworkPolicies are deployed per-namespace. The pattern is:
 3. **L3/L4 only:** Current policies use IP/CIDR selectors, not eBPF L7
    features. L7 policies are available but not yet used.
 
+## Multus (Secondary Pod Networks)
+
+[Multus](https://github.com/k8snetworkplumbingwg/multus-cni) provides
+secondary pod networks on the main and utility clusters. It is deployed
+in `kubernetes/apps/base/network/multus/` and used by a handful of
+applications that need to cross their normal network boundary
+(qBittorrent, SABnzbd, Matter Server).
+
 ## external-dns (Cloudflare)
 
 external-dns manages Cloudflare DNS records via annotations on Gateway
-and HTTPRoute resources.
+and HTTPRoute resources. The `cloudflare-dns` HelmRelease
+(`kubernetes/apps/base/network/cloudflare-dns/`) runs the external-dns
+controller with a Cloudflare provider.
 
 ### How It Works
 
 1. Envoy Gateways get LB IPs via `lbipam.cilium.io/ips` annotations
-2. Gateways get external-dns hostname via
-   `external-dns.kubernetes.io/target` annotations
-3. external-dns writes records to Cloudflare
-4. Apps get their own subdomains via `external-dns.kubernetes.io/hostname`
+2. The `envoy-external` Gateway has
+   `external-dns.kubernetes.io/target: <domain>.davidstewen.com`
+   set so external-dns knows where to point DNS records
+3. Apps get their own subdomains via `external-dns.kubernetes.io/hostname`
    on HTTPRoute resources
+4. external-dns writes records to Cloudflare
 
 ### DNS Records
 
@@ -182,21 +210,28 @@ The DNS hierarchy:
 
 **Cluster suffixes:**
 
-| Cluster | Gateway Domain | Example (Grafana) |
-|---------|---------------|-------------------|
+| Cluster | External Domain | Example (Grafana) |
+|---------|-----------------|-------------------|
 | main | external.davidstewen.com | grafana.davidstewen.com |
 | utility | utility-external.davidstewen.com | grafana-utility.davidstewen.com |
 | test | test-external.davidstewen.com | grafana-test.davidstewen.com |
 
-### Example HTTPRoute
+### HTTPRoute Attachment
+
+Apps attach to one or both gateways via the `parentRefs` field:
+
+- **envoy-external only** — public-facing services (Grafana, OpenClaw, etc.)
+- **envoy-internal only** — LAN-only services (admin tools, internal APIs)
+- **Both gateways** — services accessible from both LAN and external
+  (a single HTTPRoute lists both in `parentRefs`)
+
+### Example HTTPRoute (envoy-external)
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: grafana
-  annotations:
-    external-dns.kubernetes.io/hostname: "grafana.davidstewen.com"
 spec:
   parentRefs:
   - name: envoy-external
@@ -213,7 +248,9 @@ spec:
       port: 80
 ```
 
-## Pi-hole (Local Network)
+## DNS Resolution
+
+### Pi-hole (Local Network DNS)
 
 Pi-hole at `192.168.10.195` provides local network DNS resolution for
 non-Kubernetes services. It handles:
@@ -222,10 +259,9 @@ non-Kubernetes services. It handles:
 - Local development hostnames
 - Blocking ads and tracking domains
 
-An exporter (`nut-exporter`) is exposed at `exporters.davidstewen.com`
-for monitoring the NUT/UPS system.
-
-## Internal DNS
+A planned in-cluster Pi-hole instance on the utility cluster will run
+alongside the in-cluster UniFi controller, but DNS will remain with
+Pi-hole.
 
 ### CoreDNS (in-cluster)
 
@@ -240,17 +276,19 @@ For example:
 - `grafana.observability.svc.cluster.local`
 - `nvidia-router-proxy.llm.svc.cluster.local` (llmKube model router)
 
-## DNS Resolution Summary
+### DNS Resolution Summary
 
 | Zone | Resolved By | Purpose |
 |------|-------------|---------|
-| `*.davidstewen.com` | Cloudflare + external-dns | External-facing services |
+| `*.davidstewen.com` | Cloudflare + external-dns (cloudflare-dns) | External-facing services |
 | `<svc>.<ns>.svc.cluster.local` | CoreDNS | In-cluster service discovery |
-| `*.local` (local network) | Pi-hole (192.168.10.195) | Non-Kubernetes local services |
+| `*.local` / `*.internal` (LAN) | Pi-hole (192.168.10.195) | Non-Kubernetes local services |
 
 ## References
 
 - [Envoy Gateway config](../../kubernetes/apps/base/network/envoy-gateway/config/envoy.yaml) — gateway, TLS, traffic policies
 - [Certificate config](../../kubernetes/apps/base/network/certificates/certificate/certificate.yaml) — ECDSA cert, shortlived
 - [ClusterIssuer config](../../kubernetes/apps/base/cert-manager/cert-manager/clusterissuer.yaml) — Let's Encrypt, Cloudflare DNS-01
-- [External-dns exporter](../../kubernetes/apps/base/observability/exporters/nut-exporter/helmrelease.yaml) — NUT monitoring
+- [Main BGP config](../../kubernetes/apps/main/kube-system/cilium/networking.yaml) — BGP peers, LB pool, announcements
+- [Utility BGP config](../../kubernetes/apps/utility/kube-system/cilium/networking.yaml) — BGP peers, LB pool, announcements
+- [Test L2 config](../../kubernetes/apps/test/kube-system/cilium/networking.yaml) — L2 announcements, LB pool
