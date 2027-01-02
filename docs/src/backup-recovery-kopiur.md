@@ -12,7 +12,7 @@ These serve different recovery objectives and should not be confused.
 
 Kopiur backs up persistent volume claims (PVCs). It watches PVC resources
 in the cluster, creates Kopia snapshots of their contents, and stores
-them in a repository (currently NFS, with MinIO and Backblaze B2 planned).
+them in a repository (NFS at `192.168.10.15`, path `/volume2/piNFS01/kopia-backups`).
 
 **What this covers:** Application data — databases (non-CNPG), file storage,
 config volumes, user uploads, message queues, etc.
@@ -42,15 +42,22 @@ two components:
 - **Webhook** — Validates PVC changes, provides application-consistent
   pre/post hooks
 
-### Repository
+Config: `credentialProjection.enabled: true`, `installScope: cluster`.
 
-Kopiur uses a "repository" abstraction. The repository is where Kopia
-stores the actual snapshot data. The current repository target is NFS
-(specifically, the NFS server at `192.168.10.1`).
+### ClusterRepository
 
-The repository is configured via a `Repository` CRD in the `storage`
-namespace. Each Repository CRD points to a Kopia repository location
-(NFS path) and contains the encryption key (from an ExternalSecret).
+Kopiur uses a `ClusterRepository` CRD for the repository configuration.
+
+**Current repository** (`kubernetes/apps/base/storage/kopiur/repository/repository.yaml`):
+- Name: `volsync`
+- Backend: NFS at `192.168.10.15:/volume2/piNFS01/kopia-backups`
+- AllowedNamespaces: all (no restrictions)
+- Encryption: password from ExternalSecret `kopiur-volsync-repository` (key `KOPIA_PASSWORD`)
+- Catalog: periodic refresh every 1h, retain 50 per identity
+- Maintenance: quick every hour (+/-10m jitter), full at 03:00 (+/-1h jitter)
+- Mode: ReadWrite
+- Identity: hostname=`${CLUSTER}`, username=`{namespace}-{policyName}`
+- Mover: runs as UID 1000/GID 100, fsGroup 100
 
 ### SnapshotPolicy
 
@@ -80,18 +87,16 @@ It references a SnapshotPolicy and applies the retention rules.
 The current backup chain for Kopiur:
 
 ```
-PVC → Kopia snapshot → NFS (192.168.10.1) → [MinIO planned] → [B2 planned]
+PVC → Kopia snapshot → NFS (192.168.10.15)
 ```
 
-**NFS (current):** The primary backup target. Kopia stores snapshots on
-the NFS share at `192.168.10.1`. This is fast (local network) and
-persistent (NFS server has its own redundancy).
+**NFS (current):** Primary backup target. Kopia stores snapshots on the
+NFS share at `192.168.10.15:/volume2/piNFS01/kopia-backups`. This is
+fast (local network) and persistent.
 
-**MinIO (planned):** Off-NFS backup to MinIO. This provides a second
-copy of snapshots in case the NFS server fails. Not yet configured.
-
-**Backblaze B2 (planned):** Off-site backup. This provides geographic
-redundancy. Not yet configured.
+Other NFS services in the infrastructure also target `192.168.10.15`:
+- bazarr, immich, paperless-scan, kopia, garage, frigate, frigate,
+  paperless all use this NFS server for shared storage.
 
 ## CNPG Backup (Separate from Kopiur)
 
@@ -117,19 +122,33 @@ a point in time, which requires application-level hooks for consistency.
 
 ```yaml
 apiVersion: kopiur.home-operations.com/v1alpha1
-kind: Repository
+kind: ClusterRepository
 metadata:
-  name: nfs-repository
-  namespace: storage
+  name: volsync
 spec:
+  allowedNamespaces:
+    all: true
   backend:
-    nfs:
-      path: /backups/kopia
-      server: 192.168.10.1
+    filesystem:
+      path: /repository
+      volume:
+        nfs:
+          path: /volume2/piNFS01/kopia-backups
+          server: 192.168.10.15
   encryption:
-    secretRef:
-      name: kopiur-repo-secret
-      key: repo-key
+    passwordSecretRef:
+      key: KOPIA_PASSWORD
+      name: kopiur-volsync-repository
+      namespace: storage
+  maintenance:
+    enabled: true
+    schedule:
+      quick:
+        cron: "0 * * * *"
+        jitter: 10m
+      full:
+        cron: "0 3 * * *"
+        jitter: 1h
 ```
 
 ### SnapshotPolicy CRD
@@ -224,7 +243,5 @@ requirements.
 
 - [MIGRATION_PLAN.md](../../MIGRATION_PLAN.md) — multi-cluster migration
   plan with backup considerations
+- [kopiur repository config](../../kubernetes/apps/base/storage/kopiur/repository/repository.yaml)
 - [kopiur helmrelease](../../kubernetes/apps/base/storage/kopiur/helmrelease.yaml)
-- [kopiur repository](../../kubernetes/apps/base/storage/kopiur/repository/)
-- [frecklelabs/k8s storage](https://github.com/frecklelabs/k8s) — reference
-  for backup patterns (note: freckle uses volsync, we use kopiur)

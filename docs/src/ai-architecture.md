@@ -1,14 +1,14 @@
 ---
-description: AI inference stack — LiteLLM proxy, llmKube GPU orchestration, DGX Spark nodes, and model management
+description: AI inference stack — LiteLLM proxy, llmKube GPU orchestration, RTX 3090 pool, DGX Spark nodes, and model management
 ---
 
 # AI Inference Stack
 
-The AI infrastructure provides large language model inference to three
-different consumer layers: OpenClaw agent sessions (via memini), external
-API consumers (via LiteLLM), and developer tool servers (via ToolHive).
-The stack is deliberately separated into proxy, orchestration, and GPU
-scheduling layers, each addressing a different failure domain.
+The AI infrastructure provides large language model inference to four
+different consumer layers: OpenClaw agent sessions (via OpenClaw config),
+memini (OpenClaw plugin), ToolHive MCP servers, and external API consumers
+(via LiteLLM). The stack is separated into proxy, orchestration, and GPU
+scheduling layers, each with distinct failure modes.
 
 ## Architecture
 
@@ -20,234 +20,242 @@ scheduling layers, each addressing a different failure domain.
                             │
               ┌─────────────▼──────────────┐
               │    Envoy Gateway            │
-              │  (TLS termination)          │
-              │  HTTPRoute → llm-proxy      │
+              │  TLS: davidstewen-com-tls  │
+              │  HTTPRoute → <namespace>/   │
               └─────────────┬──────────────┘
                             │
               ┌─────────────▼──────────────┐
               │  LiteLLM proxy              │
               │  - API key routing          │
               │  - Rate limiting            │
-              │  - Failover between models  │
+              │  - Model routing/failover   │
               └───────┬──────────┬─────────┘
                       │          │
          ┌────────────▼──┐  ┌───▼─────────────────┐
-         │ llmKube       │  │  memini (OpenClaw)   │
-         │ GPU scheduler │  │  qwen36-35b-a3b      │
-         │ (K8s CRDs)    │  │  (agent sessions)     │
+         │ llmKube       │  │  OpenClaw config     │
+         │ GPU scheduler │  │  primary:            │
+         │ (K8s CRDs)    │  │  qwen3.8-flash-next  │
+         │               │  │  fallback: qwen3.8-  │
+         │               │  │  27b, flash-next     │
          └───────┬───────┘  └─────────────────────┘
                  │
-    ┌────────────▼────────────┐
-    │  DGX Spark nodes (spark1│
-    │  and spark2, GB10       │
-    │  Blackwell, 128GB)      │
-    └─────────────────────────┘
+    ┌────────────▼────────────────────────────────┐
+    │  GPU hardware                               │
+    │  - DGX Spark (spark1/2, GB10 Blackwell)     │
+    │  - RTX 3090 (ganyu, egpu pool)              │
+    │  - Intel iGPU (ms1-3, nuc1-2, xe driver)    │
+    └─────────────────────────────────────────────┘
 ```
 
 **Key decisions:**
 
 1. **Separation of concerns.** LiteLLM handles API key routing, rate
    limiting, and model failover. llmKube handles GPU scheduling and
-   model lifecycle. Each has a distinct failure mode and operational
-   cost. Running both in the same pod would conflate L4 routing with
-   GPU allocation — neither tool does either well when doing both.
+   model lifecycle. Running both in the same pod would conflate L4
+   routing with GPU allocation.
 
-2. **DGX Spark vs. traditional GPU nodes.** The DGX Spark GB10
-   represents a shift from "GPU card in a server" to "GPU as the
-   compute node." Each Spark node has:
-   - 128GB unified memory (CPU + GPU)
-   - Blackwell GB10 GPU via C2C interconnect
-   - 4TB NVMe local storage
-   - Realtek RTL8127 10G management
-   - 2x Mellanox ConnectX-7 QSFP56 (fabric ports, DAC-cabled
-     point-to-point between the two Spark nodes)
+2. **Model routing through llmKube.** The `nvidia` ModelPool on the RTX
+   3090 (ganyu) routes between `qwen3.8-27b` (vLLM, default) and
+   `muse-glimmer` (llama.cpp). LiteLLM points every 3090-backed model
+   at the router (`nvidia-router-proxy.llm.svc:8080`), never a member's
+   own Service. Swaps are demand-driven with `swapPolicy: reclaim` (5m
+   idle reclaim, 240s swap budget). A `muse-fallthrough` rule lets
+   muse requests hit 27B if idle, but not the reverse.
 
-   This means GPU scheduling must account for the node being both
-   the GPU and the compute resource. There's no separate CPU pool
-   to fall back to.
+3. **Multi-device GPU pool.** llmKube supports multiple GPU types:
+   - **NVIDIA** (RTX 3090, DGX Spark Blackwell): `gpu: { count: 1 }`
+   - **Intel iGPU** (MS-01, NUC): via `components/gpu` ResourceClaimTemplate
+   - **AMD Strix** (Habana Gaudi): shared `llama-strix-gpu` template
 
-3. **Model deployment model.** llmKube uses InferenceService CRDs to
-   manage model serving. Each model gets:
-   - A deployment with GPU resource requests
-   - An HTTPRoute for external access
-   - A Grafana dashboard for metrics
+## GPU Hardware Inventory
 
-## GPU Configuration
+### RTX 3090 (ganyu)
 
-### ConnectX-7 Fabric Ports
+The RTX 3090 is an eGPU on a single node, serving as one exclusive slot
+for the `nvidia` ModelPool. It's shared by `qwen3.8-27b` (vLLM, default
+resident) and `muse-glimmer` (llama.cpp). At most one is `Ready`; the
+operator holds the other at `replicas: 0` / `Stopped`.
 
-The 4 QSFP56 ports on each Spark node (`enp1s0f0np0`, `enP2p1s0f0np0`,
-`enp1s0f1np1`, `enP2p1s0f1np1`) are connected via a DAC cable between
-spark1 and spark2. They are configured at MTU 9000 with no host IPs —
-purely layer-2 for NCCL/gpu interconnect.
+**Pool configuration** (`kubernetes/apps/base/llm/litellm/nvidia-pool.yaml`):
+- `swapPolicy: reclaim` (once 27B idle for 5m, card returns to muse)
+- `swapBudget: 240s` (240s to warm up a cold-swap)
+- `default: qwen3.8-27b`
+- Members: `qwen3.8-27b` (vLLM) and `muse-glimmer` (llama.cpp)
+- Fallthrough: `muse-fallthrough` rule lets muse requests hit 27B if idle
 
+**Model cache:** `llmkube-ganyu-cache` — 150Gi local-hostpath PVC for
+model weights on the ganyu node.
+
+### DGX Spark (spark1, spark2)
+
+The DGX Spark GB10 represents a shift from "GPU card in a server" to
+"GPU as the compute node."
+
+Each Spark node:
+- 128GB unified memory (CPU + GPU via C2C interconnect)
+- Blackwell GB10 GPU
+- 4TB NVMe physical (3TB user volume: `SAMSUNG MZALC4T0HBL1-00B07`)
+- 500GB ephemeral NVMe (OS/system)
+- Realtek RTL8127 10G management (enP7s7)
+- 2x Mellanox ConnectX-7 QSFP56 (fabric: enp1s0f1np1, enP2p1s0f1np1)
+
+**Kernel config** (`talos/topf/main/schematics/dgx.yaml`):
 ```yaml
-# talos/topf/main/schematics/dgx.yaml (kernel config)
-arm64.nobti: true                                    # Prevents crashes and CUDA load failures
-pci: pcie_bus_safe                                   # Raises PCIe MaxPayload for NCCL
-kmod:
-  - siderolabs/nonfree-kmod-nvidia-production         # Proprietary drivers (open-source causes cuInit error 3)
-  - siderolabs/nvidia-container-toolkit-production    # Container runtime integration
+extraKernelArgs:
+  - arm64.nobti                                    # Prevents crashes, CUDA load failures
+  - pci=pcie_bus_safe                              # Raises PCIe MaxPayload for NCCL (~130→~178 Gb/s)
+systemExtensions:
+  - siderolabs/nonfree-kmod-nvidia-production       # Proprietary (open-source → cuInit error 3)
+  - siderolabs/nvidia-container-toolkit-production
+sysctl:
+  net.ipv4.conf.all.arp_ignore: "1"                 # RoCE: ARP only on receiving interface
+  net.ipv4.conf.all.arp_announce: "2"               # RoCE: respond via best interface
+  vm.compaction_proactiveness: "0"                  # GB10: disable proactive compaction (GPU stalls on pinned memory)
 ```
 
-**Why `nobti`:** NVIDIA's CUDA libraries on arm64 crash without this flag.
-Not a preference — the library loader fails with a signal 11.
+**ConnectX-7 fabric IPs:**
+| Node | Interface | IP |
+|------|-----------|-----|
+| spark1 | enp1s0f1np1 | 10.20.0.11/24 |
+| spark1 | enP2p1s0f1np1 | 10.20.1.11/24 |
+| spark2 | enp1s0f1np1 | 10.20.0.12/24 |
+| spark2 | enP2p1s0f1np1 | 10.20.1.12/24 |
 
-**Why `pcie_bus_safe`:** Raises PCIe MaxPayload to prevent NCCL throughput
-degradation. Without it, large tensor transfers get fragmented and NCCL
-performance drops to ~30% of expected.
+Connected via DAC cable, MTU 9000 for NCCL jumbo frames.
 
-**Why proprietary drivers:** Open-source nouveau drivers cause `cuInit`
-error 3. The proprietary `nvidia-production` kmod is the only working
-option for CUDA inference.
+**Model cache:** `llmkube-skirk-cache` — 500Gi local-hostpath PVC on
+blade nodes for Strix models (qwen3.8-flash-next via gufo runtime).
+The gufo InferenceService sets `skipModelInit: true` and reads models
+from the skirk cache by path.
 
-### MAC Addresses
+### Intel iGPU (MS-01, NUC)
 
-| Node | Management IP | MAC Address |
-|------|---------------|-------------|
-| spark1 | 10.200.15.71 | `4c:bb:47:ec:9d:9e` |
-| spark2 | 10.200.15.72 | `4c:bb:47:ec:9c:99` |
+MS-01 nodes (ms1-3) and NUCs (nuc1-2) have Intel iGPUs with:
+- `xe.force_probe=a7a0` (Xe driver, not i915)
+- `i915.enable_guc=3` (GuC firmware, fallback)
+- Labeled `node.kubernetes.io/gpu: "true"`
+- i915 driver + Xe driver available (xe takes precedence)
+- gasket driver present (Habana/Gaudi, not currently used on these nodes)
 
-Both MACs are configured in `talos/topf/main/topf.yaml` and IP reservations
-are set in UniFi/DHCP.
+**Model cache:** `llmkube-ganyu-cache` — shared 150Gi PVC used by
+Intel iGPU workloads too (the "ganyu" name comes from the RTX 3090,
+but the PVC is used across nodes via CephFS).
 
-## LiteLLM Proxy
+## Model Inventory
 
-LiteLLM is the external-facing API proxy. It handles:
+### Primary models (OpenClaw)
 
-- API key routing (key → model mapping)
-- Rate limiting per key
-- Failover between models (if one GPU node is down, route to the other)
-- Metrics export to Prometheus
+**`kubernetes/apps/base/llm/openclaw/configmap.yaml`:**
+- Primary: `litellm/qwen3.8-flash-next-chat` (enable_thinking: false)
+- Fallback: `litellm/qwen3.8-flash-next`, `litellm/qwen3.8-27b`, `litellm/qwen3.8-27b-chat`
+- Aliases: skirk (flash-next), skirk-chat (flash-next-chat), nvidia (27b), nvidia-chat (27b-chat)
+- Prompt caching enabled on all (`cache_prompt: true`)
 
-### Key Design Decision: Separate PRs for Install and Config
+### Memini models
 
-Critical constraint: **never install a plugin and configure it in the same
-HelmRelease change.** Flux applies ConfigMap and HelmRelease simultaneously
-— the config references a plugin before it exists → OpenClaw rejects on
-boot.
+**`kubernetes/apps/base/llm/memini/litellmkey.yaml`:**
+- local-pool-chat (muse-glimmer, qwen3.8-flash-next)
+- muse-glimmer
+- qwen3.8-27b-chat
+- qwen3.8-flash-next-chat
+- qwen3.8-flash-next
+- embed (Qwen3-Embedding-0.6B on CPU)
+- rerank (bge-reranker-v2-m3 on CPU)
 
-This means:
-1. **PR 1:** Install the plugin (HelmRelease only)
-2. **Wait for Flux to reconcile**
-3. **PR 2:** Configure the plugin (ConfigMap only)
+### Model storage
 
-This pattern applies to memini (OpenClaw plugin) and any future plugin
-installations.
+| Source | Where | Persistence |
+|--------|-------|-------------|
+| `hf://<org>/<repo>` + `files:` | Model cache (CephFS RWX, 300Gi) | Persistent, survives restarts |
+| `https://…/<file>.gguf` | Init container `curl`s into shared cache | Persistent, survives restarts |
+| `<org>/<repo>` (bare HF id) | vLLM entrypoint pulls to shared cache | Persistent |
+| `pvc://<claim>/<path>.gguf` | Mount read-only | You staged it |
 
-### Model Selection: qwen36-35b-a3b-fp8-no-thinking
-
-The primary model for OpenClaw agent sessions is `qwen36-35b-a3b-fp8-no-thinking`
-(no-thinking variant). This is served via LiteLLM from the litellm ExternalSecret.
-
-**Why no-thinking:** The standard model includes a thinking/reasoning phase that
-adds latency to agent sessions. For code generation and routine tasks, the
-thinking phase is unnecessary overhead. The no-thinking variant removes it,
-reducing p95 latency from ~15s to ~3s.
+The shared cache (`llmkube-model-cache`, CephFS RWX) is 300Gi. With
+it disabled, downloads fall back to `emptyDir` and re-pull on every
+restart — this must stay enabled.
 
 ## llmKube GPU Orchestration
 
 llmKube manages GPU model serving via K8s CRDs. It handles:
-
 - Model loading/unloading (GPU memory management)
 - GPU resource allocation (which model runs on which node)
-- Health checking (is the model actually responding?)
+- Health checking (is the model responding?)
 - Version updates (hot-swap models without pod restarts)
 
 ### Namespace Allocation
 
-The `llm` namespace contains the LLM infrastructure. The `ai` namespace
-contains AI agents and tool servers. This separation means:
-- Infrastructure issues (model loading failures, GPU OOM) affect `llm`
-- Agent issues (session timeouts, API rate limits) affect `ai`
-- You can scale the infrastructure independently from the agents
-
-### Namespace Table
-
 | Namespace | Purpose |
 |-----------|---------|
-| `llm` | LLM infrastructure (LiteLLM, llmKube, ToolHive, memini) |
-| `ai` | AI agents and tool servers (OpenClaw, OpenWebUI, Dispatch) |
+| `llm` | LLM infrastructure (LiteLLM, llmKube, ModelRouter, ToolHive) |
+| `ai` | AI agents (OpenClaw, OpenWebUI, Dispatch) |
 
-## Model Lifecycle
+### Model Lifecycle
 
-### Model Loading
+Each model is two CRDs:
+1. **Model** — where weights come from + hardware target
+2. **InferenceService** — the serving pod (runtime args, GPU, probes)
 
-llmKube loads models into GPU memory when an InferenceService becomes
-Ready. The model stays in GPU memory until:
-1. The InferenceService is deleted
-2. A model update triggers a hot-swap
-3. GPU OOM forces eviction
+CRDs are cluster-wide, so each model's two CRs live in the folder of
+the **app that consumes it**, not under `llmkube/`.
 
-### Model Updates
+### CPU Models
 
-Model updates are triggered by updating the OCI repository reference in
-the llmKube HelmRelease. Flux picks up the change, creates a new pod,
-and llmKube handles the hot-swap (load new model, verify it's responding,
-then kill the old pod).
-
-**Observation:** Hot-swap only works if the new model fits in GPU memory.
-If the update requires more GPU memory than is available, the new pod
-will OOMKill and you'll need to manually scale GPU resources or delete
-the old model first.
+Single-replica InferenceServices on CPU with `--flash-attn on` and
+`--load-mode mmap`:
+- `embed`: Qwen3-Embedding-0.6B (3 replicas, pooled in LiteLLM)
+- `memini-rerank`: bge-reranker-v2-m3 (3 replicas, pooled as `rerank`)
 
 ## Migration History
 
 ### From talos-mixed (single cluster) to talos-home-ops (multi-cluster)
 
-The AI stack was originally deployed on the single `talos-mixed` cluster
-across 15 nodes (MS-01, NUC, blade, Spark). With the multi-cluster split:
+The AI stack was originally deployed on the single `talos-mixed` cluster.
+With the multi-cluster split:
 
-- **Main cluster** (ms1-3, blade5-8, nuc1-2, spark1-2): AI workloads,
-  production services, media, games
-- **Utility cluster** (blade1-3): Infra, home automation, observability
-- **Test cluster** (blade4): Experiments, CI
+| Cluster | AI Workloads |
+|---------|--------------|
+| main | LiteLLM, llmKube, OpenClaw, memini, ToolHive, all GPU models |
+| utility | None (infra, home automation, observability only) |
+| test | None (experiments, CI only) |
 
-The DGX Spark nodes are on the main cluster. This is because:
+The DGX Spark nodes, RTX 3090, and all AI workloads are on the main
+cluster. This is because:
 1. AI workloads are main-cluster by design (most compute-intensive)
-2. The DGX Spark nodes are the most expensive hardware — they should
-   serve the highest-value workloads
-3. The main cluster has 512GB total RAM across its nodes; the utility
-   cluster has only 24GB
-
-### GPU Node Migration Notes
-
-The Spark nodes moved from the talos-mixed cluster to the main cluster
-in the talos-home-ops multi-cluster split. The physical hardware didn't
-change — only the Talos machine config and K8s cluster membership.
+2. GPU hardware is the most expensive — it serves the highest-value workloads
+3. The main cluster has the most resources (512GB RAM, DGX Spark, RTX 3090)
 
 ## Out of Scope (Not Done, and Why)
 
-### Multi-Node GPU Clustering
+### Multi-Node GPU Clustering (NCCL)
 
 The two Spark nodes are DAC-cabled for NCCL inter-node communication,
-but multi-node NCCL training/inference is not yet enabled. The 4 ConnectX-7
-fabric ports are configured for MTU 9000 but have no host IPs assigned.
+but multi-node NCCL training/inference is not yet enabled. The fabric
+ports have IPs (10.20.0.x/24, 10.20.1.x/24) and MTU 9000.
 
-**Why not yet:** The current workload (serving one model at a time on one
-Spark node) doesn't benefit from NCCL. Multi-node NCCL would require:
-- Host IPs on the fabric links (e.g., `10.255.255.0/30`)
+**Why not yet:** Current workload (one model on one Spark node) doesn't
+benefit from NCCL. Multi-node would require:
 - NCCL environment variables on the InferenceService
-- GPU memory to be split across nodes (reducing per-node capacity)
+- GPU memory split across nodes (reducing per-node capacity)
+- More complex failure modes (which are already handled by llmKube's
+  swap/reclaim on a single node)
 
 It's a "nice to have" that becomes necessary when the model can't fit on
 a single Spark node. Until then, it's complexity without ROI.
 
-### CPU Fallback for GPU Models
+### Intel iGPU Model Serving
 
-The MS-01 nodes have Intel Arc iGPUs (Xe/i915 driver) and could theoretically
-run smaller models. They are not configured for this.
+MS-01 and NUC nodes have Intel iGPUs that could theoretically run small
+models. They are not currently used for this.
 
-**Why not:** The iGPU has limited memory (shared with CPU) and no dedicated
-GPU compute units. It would be significantly slower than the GB10 Blackwell.
-Small models on CPU are only useful as a last-resort fallback during GPU
-maintenance — not as a production option.
+**Why not:** The iGPU has limited memory (shared with CPU) and no
+dedicated GPU compute units. It would be slower than the RTX 3090 or
+GB10 Blackwell. Intel iGPU model serving is documented in the
+`components/gpu` ResourceClaimTemplate but no model uses it today.
 
 ## References
 
-- [DGX Spark network configuration](../cortana-notes/3.md) — session notes
-  from 2026-11-10 when we reviewed Spark network config against frecklelabs/k8s
-- [Talos DGX schematic](../../talos/topf/main/schematics/dgx.yaml) — kernel
-  config for Spark nodes
-- [OpenClaw config](../../kubernetes/apps/base/llm/openclaw/) — plugin install
-  and config files
+- [llmKube README](../../kubernetes/apps/base/llm/llmkube/README.md) — complete model orchestration docs
+- [Talos DGX schematic](../../talos/topf/main/schematics/dgx.yaml) — kernel config for Spark nodes
+- [nvidia-pool.yaml](../../kubernetes/apps/base/llm/litellm/nvidia-pool.yaml) — RTX 3090 ModelPool config
+- [OpenClaw config](../../kubernetes/apps/base/llm/openclaw/configmap.yaml) — model aliases and policy
