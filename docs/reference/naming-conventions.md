@@ -35,9 +35,9 @@ record in private inventory for history.
 
 Cluster names follow the pattern `{site}-k8s{sequence}`:
 
-- `fairy-k8s01` — primary site (main cluster)
-- `utility-k8s01` — utility cluster
-- `test-k8s01` — test cluster
+- `main` — main cluster (production workloads)
+- `utility` — utility cluster (low-power services)
+- `test` — test cluster (experimentation)
 
 Refer to Kubernetes resources by cluster name, not by environment role (production/test).
 
@@ -46,30 +46,36 @@ Refer to Kubernetes resources by cluster name, not by environment role (producti
 Give clients stable DNS aliases for service roles. An alias can move to a new
 host without changing client configuration.
 
+### DNS infrastructure
+
+- **External DNS**: Cloudflare managed via `external-dns`
+- **Internal DNS**: Pi-hole at `192.168.10.195` (physical Raspberry Pi)
+- **In-cluster**: `<service>.<namespace>.svc.cluster.local`
+- A second in-cluster Pi-hole instance is planned but not yet configured
+
 ### Domain zones
 
+All services use the `davidstewen.com` domain. The zone structure separates
+human-facing applications from machine endpoints.
+
 | Zone | Purpose | Example |
-|------|---------|---------|
-| `*.freckle.tools` | Human-facing applications | `grafana.fairy.freckle.tools` |
-| `*.freckle.services` | Machine endpoints (APIs, webhooks) | `api.fairy-k8s01.freckle.services` |
-| `*.freckle.network` | Physical infrastructure (BMCs, switches) | `cn01-mgmt.btx1.freckle.network` |
-| `*.freckle.media` | Media stack | `sonarr.fairy.freckle.media` |
-| `*.davidstewen.com` | External-facing (legacy/retained) | `davidstewen.com` wildcards |
+|------|---------|---------||
+| `*.davidstewen.com` | All services | `grafana.davidstewen.com` |
+| `*.api.davidstewen.com` | Kubernetes API endpoints | `api.main.davidstewen.com` |
 
 ### Naming pattern
 
 ```
-<service>.<cluster-or-site>.<zone>
+<service>.<zone>
 ```
 
 Examples:
 
-- `grafana.fairy.freckle.tools` — Grafana UI on the fairy cluster
-- `api.fairy-k8s01.freckle.services` — Kubernetes API endpoint
-- `cn01-mgmt.btx1.freckle.network` — BMC management interface
+- `grafana.davidstewen.com` — Grafana UI
+- `api.main.davidstewen.com` — Kubernetes API endpoint
 
-Hosts and services are different things: a NAS is a host on `.network`; the
-share people mount is a service alias on `.tools`. Replace the NAS and only
+Hosts and services are different things: a NAS is a physical host; the
+share people mount is a service alias. Replace the NAS and only
 the alias moves.
 
 ## Kubernetes resources
@@ -105,15 +111,4 @@ Namespaces are grouped by function:
 A separate management interface uses `{host}-mgmt`. Its existence, access path,
 and recovery procedure belong in private operations documentation.
 
-## Domain label conventions
 
-Two label sets with different meanings:
-
-| Physical site label | Environment label |
-|---------------------|-------------------|
-| `btx1` — the house (primary site) | `fairy` — the house's environment name |
-| `den1` — the colo | `atlantis` — the colo's environment name |
-
-A datacenter is always named by site: moving it is a new site, not a lift. The
-environment names stay put through a move, so every `.network` name changes
-and nothing on `.tools` or `.services` does.

@@ -7,6 +7,30 @@
 - [Introduction](introduction.md)
 - [Architecture](architecture.md)
 
+# AI
+
+---
+
+- [AI Inference Stack](ai-architecture.md)
+
+# Backup & Recovery
+
+---
+
+- [Kopiur Backup System](backup-recovery-kopiur.md)
+
+# Networking
+
+---
+
+- [Network Architecture](networking.md)
+
+# Cluster Management
+
+---
+
+- [Flux, Renovate & Upgrades](cluster-management.md)
+
 # Reference
 
 ---
@@ -39,11 +63,7 @@
 
 - [Auth & Authorization](../guides/access.md)
 
-# Sites
 
----
-
-- [Fairy Site](../sites/fairy/index.md)
 
 # Runbooks
 
