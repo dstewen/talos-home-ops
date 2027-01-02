@@ -38,7 +38,7 @@ rclone ls cloudflare-r2:<bucketname>
 
 ## Kopia repository script
 
-Volsync was replaced by kopiur; the `volsync` directory on voyager is now the
+Volsync was replaced by kopiur; the `volsync` directory on the Synology DS918+ (192.168.10.15) is now the
 Kopia repository behind the kopiur `volsync` ClusterRepository
 (`kubernetes/apps/base/storage/kopiur/repository/repository.yaml`).
 

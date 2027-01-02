@@ -51,10 +51,10 @@ sudo systemctl restart nut-monitor
 ```
 
 On low battery, venti runs `ups_shutdown.sh`, which shuts down the main cluster
-and voyager, then the Pi. Sayu shuts down the utility cluster. upsmon runs
+and the Synology DS918+ (192.168.10.15), then the Pi. Sayu shuts down the utility cluster. upsmon runs
 `SHUTDOWNCMD` as root, so each Pi needs `talosctl` and a talosconfig with the
 `main`/`utility` context for root; venti also needs root SSH access to
-`root@voyager`.
+`root@192.168.10.15`.
 
 ## Rebuilding NUT from source
 

@@ -15,7 +15,6 @@ This repository documents a home Kubernetes infrastructure running **Talos Linux
 - **Storage** — Ceph storage classes, Kopia backups, and recovery procedures
 - **Runbooks** — repeatable operational procedures for bootstrap, upgrades, and recovery
 - **Guides** — step-by-step walkthroughs for common tasks
-- **Site docs** — physical cluster layout and power/cooling notes for the Fairy site
 
 ## Not covered here
 

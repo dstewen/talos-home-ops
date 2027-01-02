@@ -7,9 +7,7 @@ description: Public inventory guidance and private asset record boundaries
 The current device inventory is maintained privately. Public documentation does
 not list installed hardware, asset identifiers, rack positions or wiring.
 
-Keep device identities, hardware history, locations and maintenance details in
-private asset records. See [Naming Conventions](reference/naming-conventions.md)
-for the naming pattern and [Fairy Site](../sites/fairy/) for related documentation.
+Keep device identities, hardware history, locations and maintenance details in private asset records. See [Naming Conventions](reference/naming-conventions.md) for the naming pattern.
 
 ## What is private
 
