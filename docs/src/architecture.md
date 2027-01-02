@@ -74,7 +74,7 @@ cloudflare-dns (external-dns): envoy-external HTTPRoutes + DNSEndpoints → Clou
 - Apps attach an `HTTPRoute` to `envoy-internal` (private) or `envoy-external` (public)
 - **towonel-operator** creates the cluster's Towonel tunnel and routes `envoy-external` traffic through it
 - **unifi-dns** external-dns webhook is deployed (`kubernetes/apps/base/network/unifi-dns/`) but not used for DNS
-- **UniFi Network Controller** — HelmRelease at `kubernetes/apps/base/network/unifi/` with Flux Kustomization at `utility/network/unifi.yaml`, both currently commented out. The current controller runs as a Home Assistant addon on a Raspberry Pi 4 at `192.168.10.22:8443` (Wi-Fi/network management only). Planned migration to in-cluster deployment on the utility cluster.
+- **UniFi Network Controller** — HelmRelease at `kubernetes/apps/base/network/unifi/` with Flux Kustomization at `utility/network/unifi.yaml`, both currently commented out. The current controller runs as a Home Assistant addon on a Raspberry Pi 4 at `192.168.10.22:8443` (Wi-Fi/network management only). Planned migration to in-cluster deployment on the utility cluster. DNS will stay with Pi-hole (currently `192.168.10.195`, planned in-cluster instance on utility).
 
 ### Secrets Management
 
@@ -135,8 +135,8 @@ cloudflare-dns (external-dns): envoy-external HTTPRoutes + DNSEndpoints → Clou
 | Device | IP | Purpose |
 |--------|-----|---------|
 | Router/Gateway | 192.168.10.1, 192.168.20.1, 10.200.15.1 | Default gateway for all subnets |
-| Pi-hole (DNS) | 192.168.10.195 | Internal DNS, ad blocking |
-| UniFi Controller | 192.168.10.22:8443 | Network controller (HA addon on Pi 4) — Wi-Fi management only, not DNS |
+| Pi-hole (DNS) | 192.168.10.195 | Internal DNS, ad blocking — stays as DNS server |
+| UniFi Controller | 192.168.10.22:8443 | Network controller (HA addon on Pi 4) — Wi-Fi management only |
 | Voyager NAS | 192.168.10.15 | NFS share for backups
 ```
 
