@@ -11,8 +11,8 @@ and assess Ceph before changing workloads.
 All commands target the `main` cluster (`--context main`). `kubectl cnpg`
 needs the krew plugin (`task workstation:krew`).
 
-The cluster depends on voyager (the NAS) for the kopiur NFS repository, app NFS
-mounts, and CNPG backups to Garage (`https://s3.davidstewen.com`). Shut voyager down
+The cluster depends on the NAS (Synology DS918+) for the kopiur NFS repository, app NFS
+mounts, and CNPG backups to Garage (`https://s3.davidstewen.com`). Shut the NAS down
 after the last Talos node, and bring it up first.
 
 ## Before starting
@@ -142,7 +142,7 @@ talosctl --context main shutdown --force --nodes 10.69.1.22 # eula: control plan
 talosctl --context main shutdown --force --nodes 10.69.1.23 # ganyu: control plane + Ceph
 ```
 
-Confirm the nodes are powered off, then shut down voyager. Before unplugging or
+Confirm the nodes are powered off, then shut down the NAS. Before unplugging or
 moving any power equipment, stop `nut-monitor` on venti so it does not act on
 the UPS disconnect (see [rpi-nut](./rpi-nut.md)).
 
@@ -153,7 +153,7 @@ the UPS disconnect (see [rpi-nut](./rpi-nut.md)).
    params in
    `kubernetes/apps/base/observability/exporters/nut-exporter/servicemonitor.yaml`,
    then start `nut-monitor` again.
-2. Power on voyager first. Wait for its NFS exports and `https://s3.davidstewen.com` to
+2. Power on the NAS first. Wait for its NFS exports and `https://s3.davidstewen.com` to
    respond before starting any Talos node.
 3. Start the three control-plane nodes, then the worker.
 4. Wait for the API and storage to recover:

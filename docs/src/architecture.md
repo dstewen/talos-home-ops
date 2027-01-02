@@ -93,9 +93,9 @@ cloudflare-dns (external-dns): envoy-external HTTPRoutes + DNSEndpoints → Clou
 
 - **Rook/Ceph** provides distributed block storage (RBD) on main
 - **openebs** (main) and **democratic-csi** (utility, test) provide the `local-hostpath` storage class
-- **kopiur** backs up PVCs with Kopia into a filesystem repository on an NFS share from Voyager
+- **kopiur** backs up PVCs with Kopia into a filesystem repository on an NFS share from Synology DS918+
 - **spegel** provides a local OCI image mirror on main
-- Voyager NAS serves NFS/SMB shares via Unraid
+- Synology DS918+ serves NFS/SMB shares on 192.168.10.15
 
 ### CI/CD
 
@@ -138,7 +138,7 @@ cloudflare-dns (external-dns): envoy-external HTTPRoutes + DNSEndpoints → Clou
 | Router/Gateway | 192.168.10.1, 192.168.20.1, 10.200.15.1 | Default gateway for all subnets |
 | Pi-hole (DNS) | 192.168.10.195 | Internal DNS, ad blocking — stays as DNS server |
 | UniFi Controller | 192.168.10.22:8443 | Network controller (HA addon on Pi 4) — Wi-Fi management only |
-| Voyager NAS | 192.168.10.15 | NFS share for backups
+| NAS (Synology DS918+) | 192.168.10.15 | NFS share for backups
 ```
 
 ---
