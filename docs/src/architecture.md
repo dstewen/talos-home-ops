@@ -64,16 +64,17 @@ Kubernetes Resources (Deployment, Service, etc.)
 ### Ingress & DNS
 
 ```
-Internet → Cloudflare → Columbina (OVH VPS, Towonel edge) → Towonel tunnel → envoy-external Gateway
-LAN      → UDM-SE DNS → envoy-internal / envoy-external Gateway
+Internet → Cloudflare → cloudflare-tunnel → envoy-external Gateway
+LAN      → UDM-SE DNS → envoy-internal Gateway
 
-cloudflare-dns (external-dns): envoy-external HTTPRoutes + DNSEndpoints → Cloudflare
-unifi-dns (external-dns):      HTTPRoutes + Services                   → UniFi UDM-SE
+cloudflare-dns (external-dns): envoy-external HTTPRoutes + cloudflare-tunnel DNSEndpoints → Cloudflare
+unifi-dns (external-dns):      HTTPRoutes + Services                                  → UniFi UDM-SE
 ```
 
 - **Envoy Gateway** implements the Gateway API for L7 ingress via the `envoy-internal` and `envoy-external` Gateways; there are no `Ingress` objects
 - Apps attach an `HTTPRoute` to `envoy-internal` (private) or `envoy-external` (public)
-- **towonel-operator** creates the cluster's Towonel tunnel and routes `envoy-external` traffic through it
+- **cloudflare-tunnel** creates a cluster tunnel to the Cloudflare edge, routing `envoy-external` traffic from Cloudflare into the cluster via the `envoy-external` service
+- **cilium lbipam** assigns a LoadBalancer IP (`192.168.20.x`) to each cluster's `envoy-external` Gateway for internal cluster routing (the tunnel routes to the Gateway service, not the LB IP)
 
 ### Secrets Management
 
@@ -112,13 +113,9 @@ unifi-dns (external-dns):      HTTPRoutes + Services                   → UniFi
 └─────────────────────────┬───────────────────────────────────────┘
                           │
                     ┌─────▼─────┐
-                    │ Cloudflare│ (WAF, DNS, R2)
+                    │ Cloudflare│ (WAF, DNS, tunnel edge)
                     └─────┬─────┘
-                          │
-                    ┌─────▼─────┐
-                    │ Columbina │ (OVH VPS, Towonel edge)
-                    └─────┬─────┘
-                          │ Towonel tunnel (towonel-operator)
+                          │ cloudflare-tunnel
           ┌───────────────┼───────────────┐
           │               │               │
     ┌─────▼─────┐   ┌─────▼─────┐   ┌─────▼─────┐
