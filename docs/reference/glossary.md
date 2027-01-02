@@ -42,8 +42,8 @@ description: Glossary of acronyms and terms used throughout the infrastructure d
 | Kustomization | Flux CRD that applies a set of Kubernetes manifests from a Git path |
 | Multus | CNI plugin for attaching multiple network interfaces to pods |
 | RBD | RADOS Block Device — Ceph's block storage interface, used for Kubernetes PVCs |
+| cloudflare-tunnel | Cloudflare tunnel service for exposing internal services via Cloudflare edge |
 | Talos Linux | Immutable, API-driven Linux distribution purpose-built for Kubernetes |
-| Towonel | Tunnel service for exposing internal services via OVH VPS edge |
 
 ## Secrets & Auth
 

@@ -57,25 +57,24 @@ Kubernetes Resources (Deployment, Service, etc.)
 
 - **cilium** provides eBPF-based CNI networking
 - Replaces kube-proxy for service load balancing
-- LoadBalancer IPs: Cilium lbipam on all clusters (192.168.20.0/24)
-- BGP peering on main (ASN 64514 ↔ 64513, peer 192.168.1.1) and utility (ASN 65002 ↔ 65000, peer 10.200.15.1); L2 announcements on test
+- LoadBalancer IPs: BGP peering with the UniFi UDM-SE on main and utility; L2 announcements on test
 - **multus** adds secondary pod networks on main and utility
 - Hubble for observability
 
 ### Ingress & DNS
 
 ```
-Internet → Cloudflare → Columbina (OVH VPS, Towonel edge) → Towonel tunnel → envoy-external Gateway
-LAN      → Router/Gateway → envoy-internal / envoy-external Gateway
+Internet → Cloudflare → cloudflare-tunnel → envoy-external Gateway
+LAN      → UDM-SE DNS → envoy-internal Gateway
 
-cloudflare-dns (external-dns): envoy-external HTTPRoutes + DNSEndpoints → Cloudflare
+cloudflare-dns (external-dns): envoy-external HTTPRoutes + cloudflare-tunnel DNSEndpoints → Cloudflare
+unifi-dns (external-dns):      HTTPRoutes + Services                                  → UniFi UDM-SE
 ```
 
 - **Envoy Gateway** implements the Gateway API for L7 ingress via the `envoy-internal` and `envoy-external` Gateways; there are no `Ingress` objects
 - Apps attach an `HTTPRoute` to `envoy-internal` (private) or `envoy-external` (public)
-- **towonel-operator** creates the cluster's Towonel tunnel and routes `envoy-external` traffic through it
-- **unifi-dns** external-dns webhook is deployed (`kubernetes/apps/base/network/unifi-dns/`) but not used for DNS
-- **UniFi Network Controller** — HelmRelease at `kubernetes/apps/base/network/unifi/` with Flux Kustomization at `utility/network/unifi.yaml`, both currently commented out. The current controller runs as a Home Assistant addon on a Raspberry Pi 4 at `192.168.10.22:8443` (Wi-Fi/network management only). Planned migration to in-cluster deployment on the utility cluster. DNS will stay with Pi-hole (currently `192.168.10.195`, planned in-cluster instance on utility).
+- **cloudflare-tunnel** creates a cluster tunnel to the Cloudflare edge, routing `envoy-external` traffic from Cloudflare into the cluster via the `envoy-external` service
+- **cilium lbipam** assigns a LoadBalancer IP (`192.168.20.x`) to each cluster's `envoy-external` Gateway for internal cluster routing (the tunnel routes to the Gateway service, not the LB IP)
 
 ### Secrets Management
 
@@ -93,9 +92,9 @@ cloudflare-dns (external-dns): envoy-external HTTPRoutes + DNSEndpoints → Clou
 
 - **Rook/Ceph** provides distributed block storage (RBD) on main
 - **openebs** (main) and **democratic-csi** (utility, test) provide the `local-hostpath` storage class
-- **kopiur** backs up PVCs with Kopia into a filesystem repository on an NFS share from Synology DS918+
+- **kopiur** backs up PVCs with Kopia into a filesystem repository on an NFS share from Voyager
 - **spegel** provides a local OCI image mirror on main
-- Synology DS918+ serves NFS/SMB shares on 192.168.10.15
+- Voyager NAS serves NFS/SMB shares via Unraid
 
 ### CI/CD
 
@@ -114,31 +113,19 @@ cloudflare-dns (external-dns): envoy-external HTTPRoutes + DNSEndpoints → Clou
 └─────────────────────────┬───────────────────────────────────────┘
                           │
                     ┌─────▼─────┐
-                    │ Cloudflare│ (WAF, DNS, R2)
+                    │ Cloudflare│ (WAF, DNS, tunnel edge)
                     └─────┬─────┘
-                          │
-                    ┌─────▼─────┐
-                    │ Columbina │ (OVH VPS, Towonel edge)
-                    └─────┬─────┘
-                          │ Towonel tunnel (towonel-operator)
+                          │ cloudflare-tunnel
           ┌───────────────┼───────────────┐
           │               │               │
     ┌─────▼─────┐   ┌─────▼─────┐   ┌─────▼─────┐
     │   Main    │   │  Utility  │   │   Test    │
     │  Cluster  │   │  Cluster  │   │  Cluster  │
     └─────┬─────┘   └─────┬─────┘   └─────┬─────┘
-          │ Cilium lbipam │ Cilium lbipam │ Cilium lbipam
+          │ Cilium BGP    │ Cilium BGP    │ Cilium L2
     ┌─────▼───────────────▼───────────────▼─────┐
-    │     Router/Gateway (192.168.10.1, .20.1, .15.1)        │
-    └──────────────────────────────────────────────────────┘
-
-**Network devices:**
-| Device | IP | Purpose |
-|--------|-----|---------|
-| Router/Gateway | 192.168.10.1, 192.168.20.1, 10.200.15.1 | Default gateway for all subnets |
-| Pi-hole (DNS) | 192.168.10.195 | Internal DNS, ad blocking — stays as DNS server |
-| UniFi Controller | 192.168.10.22:8443 | Network controller (HA addon on Pi 4) — Wi-Fi management only |
-| NAS (Synology DS918+) | 192.168.10.15 | NFS share for backups
+    │     UniFi UDM-SE (Router/DHCP/DNS)        │
+    └───────────────────────────────────────────┘
 ```
 
 ---

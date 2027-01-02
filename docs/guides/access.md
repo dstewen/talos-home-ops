@@ -126,8 +126,8 @@ Services are exposed through two Envoy Gateways:
 
 | Gateway | Exposure | DNS target | Use case |
 |---------|----------|------------|----------|
-| `envoy-internal` | LAN only (via Router/Gateway) | `internal.davidstewen.com` | Admin tools, LAN services |
-| `envoy-external` | Directly exposed (router port forwarding to LB IP) | `external.davidstewen.com` | Public services |
+| `envoy-internal` | LAN only (via UDM-SE) | `internal.davidstewen.com` | Admin tools, LAN services |
+| `envoy-external` | Via cloudflare-tunnel → Cloudflare edge | `external.davidstewen.com` | Public services |
 
 HTTPRoutes are defined in `kubernetes/apps/base/` and shared across clusters.
 Cluster-specific configuration (subdomain, replicas) is done via Flux `postBuild.substitute`.
